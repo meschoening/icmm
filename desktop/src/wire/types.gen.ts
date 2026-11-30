@@ -618,7 +618,8 @@ export interface ConnectionState {
    */
   failure: ConnectFailure | null;
   /**
-   * While reconnecting; `null` otherwise.
+   * While reconnecting, from its first attempt on; `null` during a `wake_check`, which isn't
+   * an attempt, and otherwise.
    */
   retry: Retry | null;
   /**
@@ -642,6 +643,13 @@ export interface ConnectionState {
    * `since` when the computer slept. `null` otherwise.
    */
   heard_at: number | null;
+  /**
+   * While `reconnecting`, whether it's the **Wake check**: this computer slept (or is about to),
+   * and ICMM is checking that the link and the engine still answer before it shows the connection
+   * as connected again. `reason` says so, `retry` is `null`, and `since` is when the check began:
+   * the sleep's signal, or the wake when only the wall clock showed it. False otherwise.
+   */
+  wake_check: boolean;
 }
 /**
  * One step of a connect, in Unix milliseconds.

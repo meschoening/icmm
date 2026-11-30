@@ -218,7 +218,8 @@ class ConnectionState(WireModel):
     """What a failed connect needs; while reconnecting, what the try in `reason` hit (`null`
     when `reason` is the connection's end). `null` otherwise."""
     retry: Retry | None
-    """While reconnecting; `null` otherwise."""
+    """While reconnecting, from its first attempt on; `null` during a `wake_check`, which isn't
+    an attempt, and otherwise."""
     host_key: HostKey | None
     """While `connecting`, a key the connect waits for the user to trust or not (`recorded` is
     `null`). While `failed` with `host_key_changed`, the key the host has now and the one on
@@ -232,6 +233,11 @@ class ConnectionState(WireModel):
     """While `reconnecting`, when the desktop last heard from the agent on the connection it
     lost, in Unix milliseconds: what the pages read is as of then, which may be long before
     `since` when the computer slept. `null` otherwise."""
+    wake_check: bool
+    """While `reconnecting`, whether it's the **Wake check**: this computer slept (or is about to),
+    and ICMM is checking that the link and the engine still answer before it shows the connection
+    as connected again. `reason` says so, `retry` is `null`, and `since` is when the check began:
+    the sleep's signal, or the wake when only the wall clock showed it. False otherwise."""
 
 
 class HomeFolder(WireModel):

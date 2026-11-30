@@ -2236,14 +2236,18 @@ dependencies = [
 
 [[package]]
 name = "icmm-desktop"
-version = "1.0.0-rc.6"
+version = "1.0.0-rc.7"
 dependencies = [
  "arboard",
  "aws-lc-rs",
+ "block2",
  "calamine",
  "cfb",
  "fastrand",
+ "futures-util",
  "hmac",
+ "objc2-app-kit",
+ "objc2-foundation",
  "rand 0.10.3",
  "russh",
  "rust_xlsxwriter",
@@ -2265,6 +2269,8 @@ dependencies = [
  "tracing-appender",
  "tracing-subscriber",
  "webkit2gtk",
+ "windows-sys 0.61.2",
+ "zbus",
  "zeroize",
 ]
 
@@ -5320,6 +5326,7 @@ dependencies = [
  "signal-hook-registry",
  "socket2",
  "tokio-macros",
+ "tracing",
  "windows-sys 0.61.2",
 ]
 
@@ -6713,6 +6720,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_repr",
+ "tokio",
  "tracing",
  "uds_windows",
  "uuid",

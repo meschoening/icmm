@@ -153,6 +153,7 @@ fn bare(status: ConnectionStatus) -> ConnectionState {
         key_question: None,
         engine_version: None,
         heard_at: None,
+        wake_check: false,
     }
 }
 

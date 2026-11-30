@@ -121,6 +121,16 @@ export function ConnectionStrip({
           {...actions}
         />
       );
+    case "wake_check":
+      // The check is already running and lasts seconds: no facts line, and no Retry now (#586).
+      return (
+        <div className="strip">
+          <div className="strip-say" role="status">
+            <span className="strip-sentence">{view.sentence}</span>
+            <span className="hint">{view.hint}</span>
+          </div>
+        </div>
+      );
     case "reconnecting":
       return (
         <div className="strip">

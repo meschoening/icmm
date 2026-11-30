@@ -928,7 +928,7 @@
               "type": "null"
             }
           ],
-          "description": "While reconnecting; `null` otherwise."
+          "description": "While reconnecting, from its first attempt on; `null` during a `wake_check`, which isn't\nan attempt, and otherwise."
         },
         "host_key": {
           "anyOf": [
@@ -975,6 +975,10 @@
             }
           ],
           "description": "While `reconnecting`, when the desktop last heard from the agent on the connection it\nlost, in Unix milliseconds: what the pages read is as of then, which may be long before\n`since` when the computer slept. `null` otherwise."
+        },
+        "wake_check": {
+          "description": "While `reconnecting`, whether it's the **Wake check**: this computer slept (or is about to),\nand ICMM is checking that the link and the engine still answer before it shows the connection\nas connected again. `reason` says so, `retry` is `null`, and `since` is when the check began:\nthe sleep's signal, or the wake when only the wall clock showed it. False otherwise.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -994,7 +998,8 @@
         "host_key",
         "key_question",
         "engine_version",
-        "heard_at"
+        "heard_at",
+        "wake_check"
       ],
       "title": "ConnectionState",
       "type": "object"

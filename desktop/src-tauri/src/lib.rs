@@ -10,6 +10,7 @@ mod edit;
 pub mod engine;
 mod logging;
 pub mod platforms;
+pub mod power;
 pub mod preferences;
 mod quit;
 mod recently_opened;
@@ -60,6 +61,8 @@ pub fn run() {
             // launch, or on a smaller screen, it may hang off the work area.
             window::fit(app.handle());
             window::show_anyway_later(app.handle());
+            // Before the first connection, so it hears the first sleep.
+            power::start();
             active::start(app.handle());
             #[cfg(target_os = "macos")]
             quit::ask_on_terminate();

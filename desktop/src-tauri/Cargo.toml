@@ -1,6 +1,6 @@
 [package]
 name = "icmm-desktop"
-version = "1.0.0-rc.6"
+version = "1.0.0-rc.7"
 description = "ICMM desktop app"
 authors = ["Max Schoening <meschoening@wustl.edu>"]
 license = "BSD-3-Clause"
@@ -74,10 +74,24 @@ zeroize = "1"
 # commands (`src/edit.rs`), at the version wry uses.
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "2.0"
+# logind's PrepareForSleep on the system bus (`src/power/linux.rs`), at the version
+# notify-rust uses; its `tokio` feature runs it on the app's runtime.
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+# Reads its signals' stream, at the version zbus uses.
+futures-util = { version = "0.3", default-features = false }
+
+# The workspace's will-sleep and did-wake notifications (`src/power/macos.rs`), at the
+# versions tauri uses.
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSWorkspace"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSOperation", "NSString"] }
 
 # Prebuilt NASM objects for aws-lc-sys (russh's crypto), so Windows builds need no NASM.
 [target.'cfg(windows)'.dependencies]
 aws-lc-rs = { version = "1", features = ["prebuilt-nasm"] }
+# The suspend-and-resume callback (`src/power/windows.rs`), at the version tokio uses.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Power", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # Writes the workbooks the reader's tests read.

@@ -36,6 +36,10 @@
  * strip", 2026-10-04): the latest reason as its sentence, over one line of
  * facts, the countdown or the try's step and its time so far.
  *
+ * The **Wake check** after this computer slept (`wake-check`, #586) isn't an
+ * attempt: its sentence says so, over what ends it, with no facts line, no
+ * ticking time and no Retry now, since the check is already running.
+ *
  * A failure reads in three lines ("The connection's failures and sentences in
  * plain words", #116): what happened, the next step, worded for whose move it
  * is, and the raw line in small mono. The desktop writes all three, with the
@@ -136,6 +140,13 @@ export type StripView =
       /** While a try runs, its step under way in the stepper's words, and its time so far. */
       step: { name: string; soFar: string } | null;
       attempt: number;
+    }
+  | {
+      kind: "wake_check";
+      /** "This computer slept, so ICMM is checking the connection." */
+      sentence: string;
+      /** What ends it: "Connected again once McKelvey HPC answers." */
+      hint: string;
     };
 
 export type Action = "Connect" | "Cancel" | "Stop reconnecting" | "Disconnect";
@@ -233,6 +244,18 @@ function card(
     }
     case "reconnecting": {
       const at = c.retry?.at ?? null;
+      if (c.wakeCheck) {
+        const who = kind === "local" ? "ICMM’s engine" : c.platform;
+        return {
+          status: line(c.since === null ? "" : ` · since ${clock(c.since, now)}`),
+          strip: {
+            kind: "wake_check",
+            sentence: c.reason ?? "",
+            hint: `Connected again once ${who} answers.`,
+          },
+          action: "Stop reconnecting",
+        };
+      }
       return {
         status: line(c.since === null ? "" : ` · since ${clock(c.since, now)}`),
         strip: {
@@ -256,6 +279,8 @@ function card(
  */
 export function countsFrom(c: Connection | undefined): number[] {
   if (c?.status !== "connecting" && c?.status !== "reconnecting") return [];
+  // Nothing of the Wake check's ticks: a count from before the sleep would read its length.
+  if (c.wakeCheck) return [];
   const from = c.steps.map((t) => t.started_at);
   if (c.since !== null) from.push(c.since);
   if (c.retry?.at != null) from.push(c.retry.at);

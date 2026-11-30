@@ -633,7 +633,8 @@ pub struct ConnectionState {
     `null` otherwise.*/
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub reason: ::std::option::Option<::std::string::String>,
-    ///While reconnecting; `null` otherwise.
+    /**While reconnecting, from its first attempt on; `null` during a `wake_check`, which isn't
+    an attempt, and otherwise.*/
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub retry: ::std::option::Option<Retry>,
     ///When this status began, in Unix milliseconds; `null` when no platform is set up.
@@ -647,6 +648,11 @@ pub struct ConnectionState {
     ///While the engine uploads over SSH; `null` otherwise.
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub upload: ::std::option::Option<Upload>,
+    /**While `reconnecting`, whether it's the **Wake check**: this computer slept (or is about to),
+    and ICMM is checking that the link and the engine still answer before it shows the connection
+    as connected again. `reason` says so, `retry` is `null`, and `since` is when the check began:
+    the sleep's signal, or the wake when only the wall clock showed it. False otherwise.*/
+    pub wake_check: bool,
 }
 ///`ConnectionStatus`
 #[derive(

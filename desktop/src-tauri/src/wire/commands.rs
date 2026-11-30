@@ -37,9 +37,9 @@ use super::types::{
 };
 
 /// The protocol this app speaks, `major.minor`.
-pub const PROTOCOL_VERSION: &str = "1.71";
+pub const PROTOCOL_VERSION: &str = "1.72";
 /// Identifies the wire schema this app was built from.
-pub const SCHEMA_HASH: &str = "23f960c220dcf23ce511eca81206d259f98b985fbd6c8df359f0ee42d2240d28";
+pub const SCHEMA_HASH: &str = "a5ae556186dc068707f52520a29765d1c75813e55ab9bf1db63ae110ce685b10";
 /// The longest line either side sends or accepts, its newline included.
 pub const MAX_LINE_BYTES: usize = 16777216;
 

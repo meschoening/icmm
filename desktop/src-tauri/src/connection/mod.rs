@@ -16,6 +16,17 @@
 //! one: the supervisor asks the same agent again after the wait it names,
 //! for as long as it names one.
 //!
+//! When this computer sleeps, the connection isn't shown as connected again
+//! until it's been checked: the **Wake check** (#583). From the OS's signal
+//! that the computer is about to sleep (`power`), or from the wake when only
+//! the wall clock showed the sleep, it's published as reconnecting, with
+//! `wake_check` and the last contact, so the pages mark what they read "as
+//! of" then. Once this computer has woken, the link and the agent have to
+//! answer: then it's connected again as it was, and otherwise it reconnects,
+//! saying the engine stopped, or the link didn't survive, while it slept. A
+//! macOS DarkWake (the lid still shut, the OS silent) checks too, but stays
+//! kept until the OS says it woke.
+//!
 //! Each agent holds the runs database's change feed for its session,
 //! subscribed before the app hears it's connected, so no change falls between
 //! what the app reads then and the feed. A replacement resumes from the last
@@ -51,12 +62,13 @@ use std::time::{Duration, SystemTime};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::io::{AsyncRead, BufReader};
-use tokio::sync::{Notify, mpsc, oneshot, watch};
+use tokio::sync::{Notify, broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use zeroize::Zeroizing;
 
 use crate::agent::{Agent, CallError, Line, Pushed, StartError, method_timeout, next_line};
 use crate::platforms::store::tilde;
+use crate::power::{self, Power};
 use crate::wire::commands::{MAX_LINE_BYTES, PROTOCOL_VERSION};
 use crate::wire::types::{
     Changes, ConnectFailure, ConnectFix, ConnectStep, ConnectionState, ConnectionStatus,
@@ -84,6 +96,18 @@ pub struct Timings {
     pub jitter: fn() -> f64,
     /// The time now, in Unix milliseconds.
     pub now: fn() -> i64,
+    /// How long, awake, a Wake check that began at the OS's signal before
+    /// sleep waits for its wake before it checks anyway: a sleep that was
+    /// canceled sends none.
+    pub asleep_at_most: Duration,
+    /// Whether the wall clock showing a sleep the OS hasn't said it woke
+    /// from may be a DarkWake: macOS's, with the lid still shut. Then a
+    /// Wake check that passes stays kept until the OS says it woke.
+    pub dark_wakes: bool,
+    /// How long, awake, the Wake check stays kept once a DarkWake showed
+    /// the computer really slept, before it checks anyway: a DarkWake can
+    /// run for minutes, and the full wake's signal always follows a sleep.
+    pub dark_wake_at_most: Duration,
 }
 
 impl Default for Timings {
@@ -98,6 +122,9 @@ impl Default for Timings {
             stderr_grace: Duration::from_secs(1),
             jitter: || fastrand::f64() * 2.0 - 1.0,
             now: unix_ms,
+            asleep_at_most: Duration::from_secs(60),
+            dark_wakes: cfg!(target_os = "macos"),
+            dark_wake_at_most: Duration::from_secs(15 * 60),
         }
     }
 }
@@ -122,8 +149,9 @@ pub struct Options {
     /// Called with each event of the other subscriptions a page holds, such
     /// as `watch_start`'s.
     pub on_event: Box<dyn Fn(Pushed) + Send + Sync>,
-    /// Wake signals; `None` watches the wall clock for them.
-    pub wakes: Option<mpsc::Receiver<()>>,
+    /// This computer's sleep and wake; `None` hears the OS's signals
+    /// (`power`) and watches the wall clock.
+    pub wakes: Option<mpsc::Receiver<Power>>,
     pub agent_log: Box<LineSink>,
     /// Whether the platform connected from this computer before: then a
     /// refused key fails, rather than asking for one.
@@ -218,9 +246,7 @@ impl Connection {
         let retry = Arc::new(Notify::new());
         let (answers_tx, answers) = mpsc::unbounded_channel();
         let (agent_tx, agent) = watch::channel(None);
-        let wakes = options
-            .wakes
-            .unwrap_or_else(|| watch_the_wall_clock(WAKE_TICK));
+        let wakes = options.wakes.unwrap_or_else(hear_sleep);
         let supervisor = Supervisor {
             transport: Box::new(transport),
             app_version: options.app_version,
@@ -239,6 +265,7 @@ impl Connection {
             connected_before: options.connected_before,
             added: None,
             heard_at: None,
+            asleep: None,
         };
         Connection {
             task: Mutex::new(Some(tokio::spawn(supervisor.run()))),
@@ -411,6 +438,11 @@ struct Now {
     engine: Option<String>,
     /// While reconnecting, when the lost connection's agent was last heard.
     heard_at: Option<i64>,
+    /// While reconnecting, whether it's the Wake check.
+    wake_check: bool,
+    /// During a Wake check, when the connection it checks began and the
+    /// steps it took, for when it's connected again.
+    before_sleep: Option<(i64, Vec<StepTime>)>,
 }
 
 impl Default for Now {
@@ -427,6 +459,8 @@ impl Default for Now {
             key_question: None,
             engine: None,
             heard_at: None,
+            wake_check: false,
+            before_sleep: None,
         }
     }
 }
@@ -511,6 +545,75 @@ impl Publisher {
         now.said = None;
         now.failure = None;
         now.retry = None;
+        now.wake_check = false;
+        now.before_sleep = None;
+        self.send(&now, None);
+    }
+
+    /// The Wake check begins: reconnecting, with what the pages read kept as
+    /// of `heard_at`, until the link and the engine answer.
+    fn wake_check(&self, heard_at: Option<i64>) {
+        let at = (self.clock)();
+        let mut now = self.now.lock().unwrap();
+        tracing::info!(
+            "{}: checking the connection, since this computer slept",
+            self.platform
+        );
+        if now.status == ConnectionStatus::Connected {
+            let steps = std::mem::take(&mut now.steps);
+            now.before_sleep = Some((now.since, steps));
+        }
+        self.checking(&mut now, at, heard_at);
+    }
+
+    /// A connect got through while this computer is asleep (a macOS
+    /// DarkWake): it stays kept until the computer wakes and it's checked.
+    fn connected_asleep(&self, engine: String, heard_at: Option<i64>) {
+        let at = (self.clock)();
+        let mut now = self.now.lock().unwrap();
+        tracing::info!(
+            "{}: connected while this computer is asleep; checking again once it wakes",
+            self.platform
+        );
+        now.engine = Some(engine);
+        now.end_step(at);
+        let steps = std::mem::take(&mut now.steps);
+        now.before_sleep = Some((at, steps));
+        self.checking(&mut now, at, heard_at);
+    }
+
+    fn checking(&self, now: &mut Now, at: i64, heard_at: Option<i64>) {
+        now.steps.clear();
+        now.status(ConnectionStatus::Reconnecting, at);
+        now.reason = Some(SLEPT.into());
+        now.said = None;
+        now.failure = None;
+        now.retry = None;
+        now.host_key = None;
+        now.key_question = None;
+        now.heard_at = heard_at;
+        now.wake_check = true;
+        self.send(now, None);
+    }
+
+    /// The Wake check passed: connected again, as it was before the sleep.
+    fn connected_again(&self) {
+        let at = (self.clock)();
+        let mut now = self.now.lock().unwrap();
+        tracing::info!("{}: connected", self.platform);
+        match now.before_sleep.take() {
+            Some((since, steps)) => {
+                now.status = ConnectionStatus::Connected;
+                now.since = since;
+                now.steps = steps;
+            }
+            None => now.status(ConnectionStatus::Connected, at),
+        }
+        now.reason = None;
+        now.said = None;
+        now.failure = None;
+        now.retry = None;
+        now.wake_check = false;
         self.send(&now, None);
     }
 
@@ -528,6 +631,7 @@ impl Publisher {
         );
         now.end_step(at);
         now.status(ConnectionStatus::Failed, at);
+        now.wake_check = false;
         now.reason = Some(said.reason.clone());
         now.said = Some(said);
         now.failure = Some(failure);
@@ -633,6 +737,8 @@ impl Publisher {
         now.host_key = None;
         now.key_question = None;
         now.heard_at = heard_at;
+        now.wake_check = false;
+        now.before_sleep = None;
         self.send(&now, None);
     }
 
@@ -650,6 +756,7 @@ impl Publisher {
         let mut now = self.now.lock().unwrap();
         tracing::info!("{}: not connected", self.platform);
         now.status(ConnectionStatus::NotConnected, at);
+        now.wake_check = false;
         now.reason = None;
         now.said = None;
         now.steps.clear();
@@ -692,6 +799,7 @@ impl Publisher {
                 ConnectionStatus::Reconnecting => now.heard_at,
                 _ => None,
             },
+            wake_check: now.status == ConnectionStatus::Reconnecting && now.wake_check,
         });
     }
 }
@@ -704,6 +812,8 @@ enum AgentEnd {
     NotStarted(Said, ConnectFailure),
     Hung,
     Exited,
+    /// It exited while this computer slept, as the Wake check found.
+    ExitedInSleep,
     LinkLost(String),
 }
 
@@ -713,7 +823,7 @@ struct Supervisor {
     timings: Timings,
     publisher: Arc<Publisher>,
     agent: watch::Sender<Option<Arc<Agent>>>,
-    wakes: mpsc::Receiver<()>,
+    wakes: mpsc::Receiver<Power>,
     agent_log: Arc<LineSink>,
     on_changes: Box<dyn Fn(Changes) + Send + Sync>,
     on_event: Box<dyn Fn(Pushed) + Send + Sync>,
@@ -734,6 +844,9 @@ struct Supervisor {
     /// When the agent last answered or pushed: what the pages read is as of then once the
     /// connection is lost.
     heard_at: Option<i64>,
+    /// While the OS says this computer is asleep (or about to be), when the
+    /// Wake check stops waiting for it to say it woke.
+    asleep: Option<tokio::time::Instant>,
 }
 
 impl Supervisor {
@@ -800,6 +913,12 @@ impl Supervisor {
                     AgentEnd::LinkLost(reason) => break (reason, None),
                     AgentEnd::Hung => format!("ICMM’s engine {} stopped answering.", self.on()),
                     AgentEnd::Exited => format!("ICMM’s engine {} stopped.", self.on()),
+                    AgentEnd::ExitedInSleep => {
+                        format!(
+                            "ICMM’s engine {} stopped while this computer slept.",
+                            self.on()
+                        )
+                    }
                 };
                 connected_once = true;
                 self.reconnect(reason, None, true).await;
@@ -1064,12 +1183,35 @@ impl Supervisor {
         };
         self.publisher
             .reconnecting(reason, failure, retry, self.heard_at);
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            Some(()) = self.wakes.recv() => {}
-            () = self.retry.notified() => {}
+        let waited = tokio::time::sleep(wait);
+        tokio::pin!(waited);
+        loop {
+            tokio::select! {
+                () = &mut waited => break,
+                Some(power) = self.wakes.recv() => {
+                    self.note(power);
+                    if power != Power::Sleeping {
+                        break;
+                    }
+                }
+                () = self.retry.notified() => break,
+            }
         }
         self.publisher.trying();
+    }
+
+    /// Notes what `power` says of whether this computer is asleep.
+    fn note(&mut self, power: Power) {
+        let now = tokio::time::Instant::now();
+        self.asleep = match power {
+            Power::Sleeping => Some(now + self.timings.asleep_at_most),
+            Power::Woke => None,
+            // A DarkWake: the OS hasn't said it woke, so the lid may be shut.
+            Power::Slept if self.asleep.is_some() && self.timings.dark_wakes => {
+                Some(now + self.timings.dark_wake_at_most)
+            }
+            Power::Slept => None,
+        };
     }
 
     /// Hands the transport's steps to the publisher.
@@ -1128,10 +1270,25 @@ impl Supervisor {
                 let events = agent.events();
                 let subscription = self.subscribe(&agent).await;
                 self.agent.send_replace(Some(agent.clone()));
-                self.heard_at = Some((self.timings.now)());
-                self.publisher.connected(hello.engine_version);
+                // What came while it connected: the connect itself got
+                // through, but the computer may be asleep.
+                while let Ok(power) = self.wakes.try_recv() {
+                    self.note(power);
+                }
+                let asleep = self.asleep.is_some();
+                // Kept, the pages read nothing new: they stay as of the last contact.
+                let kept = match asleep {
+                    true => self.heard_at,
+                    false => self.heard_at.replace((self.timings.now)()),
+                };
+                match asleep {
+                    false => self.publisher.connected(hello.engine_version),
+                    true => self.publisher.connected_asleep(hello.engine_version, kept),
+                }
                 self.attempts = 0;
-                let end = self.watch(&agent, session, events, subscription).await;
+                let end = self
+                    .watch(&agent, session, events, subscription, asleep)
+                    .await;
                 self.agent.send_replace(None);
                 end
             }
@@ -1466,40 +1623,133 @@ impl Supervisor {
         }
     }
 
+    /// Watches a connected agent until it ends: its pings, its feed, its
+    /// link, and this computer's sleep. `checking` says the Wake check is
+    /// shown already.
     async fn watch(
         &mut self,
         agent: &Agent,
         session: &dyn Session,
         mut events: Option<mpsc::UnboundedReceiver<Pushed>>,
         subscription: Option<i64>,
+        mut checking: bool,
     ) -> AgentEnd {
         let every = self.timings.ping_every;
         let mut pings = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
+        // When a Wake check last passed: the other signal of the same wake
+        // (the OS's, or the wall clock's) isn't another.
+        let mut passed: Option<tokio::time::Instant> = None;
+        let mut due = false;
         loop {
-            tokio::select! {
+            if std::mem::take(&mut due) {
+                if let Err(end) = self.check_after_sleep(agent, session).await {
+                    return end;
+                }
+                passed = Some(tokio::time::Instant::now());
+                if self.asleep.is_some() {
+                    tracing::info!(
+                        "{}: the OS hasn't said this computer woke; checking again once it does",
+                        self.platform()
+                    );
+                } else if std::mem::take(&mut checking) {
+                    self.publisher.connected_again();
+                }
+            }
+            let asleep = self.asleep;
+            let end = tokio::select! {
                 Some(pushed) = next_event(&mut events) => {
-                    self.heard_at = Some((self.timings.now)());
+                    // Kept, the pages read nothing new: they stay as of the last contact.
+                    if !checking {
+                        self.heard_at = Some((self.timings.now)());
+                    }
                     self.heard(pushed, subscription);
+                    continue;
                 }
                 _ = pings.tick() => match agent.ping(self.timings.ping_timeout).await {
                     Ok(()) => {
                         self.failures = 0;
-                        self.heard_at = Some((self.timings.now)());
+                        if !checking {
+                            self.heard_at = Some((self.timings.now)());
+                        }
+                        continue;
                     }
-                    Err(CallError::Closed) => return exited(session).await,
+                    Err(CallError::Closed) => exited(session).await,
                     // A ping lost with its link isn't the agent's fault.
-                    Err(_) if !self.probe(session).await => return AgentEnd::LinkLost(LINK_LOST.into()),
+                    Err(_) if !self.probe(session).await => AgentEnd::LinkLost(LINK_LOST.into()),
                     Err(_) => return AgentEnd::Hung,
                 },
-                () = agent.closed() => return exited(session).await,
-                () = session.closed() => return AgentEnd::LinkLost(LINK_LOST.into()),
-                Some(()) = self.wakes.recv() => {
-                    if !self.probe(session).await {
-                        return AgentEnd::LinkLost("The connection didn’t survive sleep.".into());
-                    }
+                () = agent.closed() => exited(session).await,
+                () = session.closed() => AgentEnd::LinkLost(LINK_LOST.into()),
+                () = tokio::time::sleep_until(asleep.unwrap_or_else(tokio::time::Instant::now)),
+                    if asleep.is_some() =>
+                {
+                    tracing::info!(
+                        "{}: still kept since this computer slept; checking the connection now",
+                        self.platform()
+                    );
+                    self.asleep = None;
+                    due = true;
+                    continue;
                 }
+                Some(power) = self.wakes.recv() => {
+                    self.note(power);
+                    let again = passed.is_some_and(|t| t.elapsed() < SAME_WAKE);
+                    match power {
+                        Power::Sleeping => passed = None,
+                        _ if again && !checking => continue,
+                        _ => due = true,
+                    }
+                    if !std::mem::replace(&mut checking, true) {
+                        self.publisher.wake_check(self.heard_at);
+                    }
+                    continue;
+                }
+            };
+            return slept_through(end, checking);
+        }
+    }
+
+    /// The Wake check: whether the link and the agent still answer after
+    /// this computer slept. It logs what it found either way.
+    async fn check_after_sleep(
+        &mut self,
+        agent: &Agent,
+        session: &dyn Session,
+    ) -> Result<(), AgentEnd> {
+        let platform = self.platform().to_owned();
+        if !self.probe(session).await {
+            tracing::info!("{platform}: the Wake check found the link gone");
+            return Err(slept_through(AgentEnd::LinkLost(LINK_LOST.into()), true));
+        }
+        match agent.ping(self.timings.ping_timeout).await {
+            Ok(()) => {
+                tracing::info!("{platform}: the Wake check passed");
+                self.failures = 0;
+                // Still kept while asleep: the pages read nothing until it's connected.
+                if self.asleep.is_none() {
+                    self.heard_at = Some((self.timings.now)());
+                }
+                Ok(())
+            }
+            Err(CallError::Closed) => {
+                tracing::info!("{platform}: the Wake check found the engine stopped");
+                Err(slept_through(exited(session).await, true))
+            }
+            Err(e) => {
+                tracing::info!("{platform}: the Wake check's ping wasn't answered ({e:?})");
+                Err(AgentEnd::Hung)
             }
         }
+    }
+}
+
+/// How an agent's service ended, said as found by the Wake check while
+/// `checking`: the computer slept through it.
+fn slept_through(end: AgentEnd, checking: bool) -> AgentEnd {
+    match end {
+        AgentEnd::Exited if checking => AgentEnd::ExitedInSleep,
+        AgentEnd::LinkLost(_) if checking => AgentEnd::LinkLost(SLEPT_LINK.into()),
+        end => end,
     }
 }
 
@@ -1512,6 +1762,11 @@ async fn next_event(events: &mut Option<mpsc::UnboundedReceiver<Pushed>>) -> Opt
 }
 
 const LINK_LOST: &str = "Lost the connection.";
+const SLEPT_LINK: &str = "The connection didn’t survive sleep.";
+/// The Wake check's reason, as the card's strip says it (#586).
+const SLEPT: &str = "This computer slept, so ICMM is checking the connection.";
+/// How soon after a Wake check passes another signal is the same wake's.
+const SAME_WAKE: Duration = Duration::from_secs(30);
 /// Opening a channel and starting the agent on it; `hello` has its own timeout.
 const START_TIMEOUT: Duration = Duration::from_secs(30);
 /// A dropped link closes the agent's channel before the session notices.
@@ -1559,9 +1814,34 @@ async fn finish(mut copier: JoinHandle<Option<String>>, grace: Duration) -> Opti
 /// How often the wall-clock watch looks for a sleep.
 const WAKE_TICK: Duration = Duration::from_secs(5);
 
-/// Signals each time the wall clock shows the machine slept between ticks.
-fn watch_the_wall_clock(tick: Duration) -> mpsc::Receiver<()> {
-    let (tx, rx) = mpsc::channel(1);
+/// This computer's sleep and wake: the OS's signals (`power`), and the wall
+/// clock's, which stands in where the OS says nothing.
+fn hear_sleep() -> mpsc::Receiver<Power> {
+    let (tx, rx) = mpsc::channel(8);
+    watch_the_wall_clock(WAKE_TICK, tx.clone());
+    let mut signals = power::signals();
+    tokio::spawn(async move {
+        loop {
+            // The connection's end drops the receiver; this ends with it.
+            let power = tokio::select! {
+                power = signals.recv() => match power {
+                    Ok(power) => power,
+                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Closed) => return,
+                },
+                () = tx.closed() => return,
+            };
+            if tx.send(power).await.is_err() {
+                return;
+            }
+        }
+    });
+    rx
+}
+
+/// Sends `Slept` each time the wall clock shows the machine slept between
+/// ticks.
+fn watch_the_wall_clock(tick: Duration, tx: mpsc::Sender<Power>) {
     tokio::spawn(async move {
         let mut ticker = tokio::time::interval(tick);
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -1574,13 +1854,12 @@ fn watch_the_wall_clock(tick: Duration) -> mpsc::Receiver<()> {
             }
             let now = SystemTime::now();
             if policy::woke(now.duration_since(last).ok(), tick) {
-                tracing::info!("the machine woke from sleep; checking the connection");
-                if tx.send(()).await.is_err() {
+                tracing::info!("the wall clock shows this computer slept");
+                if tx.send(Power::Slept).await.is_err() {
                     return;
                 }
             }
             last = now;
         }
     });
-    rx
 }

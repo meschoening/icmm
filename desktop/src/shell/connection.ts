@@ -49,6 +49,11 @@ export interface Connection {
   engineVersion: string | null;
   /** When the lost connection's agent was last heard, in Unix milliseconds (reconnecting). */
   heardAt: number | null;
+  /**
+   * Whether it's the Wake check: this computer slept, and the link and the engine haven't
+   * answered since (reconnecting, #583).
+   */
+  wakeCheck: boolean;
 }
 
 /** The desktop's state, as the app needs it: every status but `none` names its platform. */
@@ -136,6 +141,7 @@ function fromDesktop(s: DesktopState): ConnectionState {
     key_question: s.key_question,
     engineVersion: s.engine_version,
     heardAt: s.heard_at,
+    wakeCheck: s.wake_check,
   };
 }
 
