@@ -25,6 +25,7 @@ import { count } from "../datasets/format";
 import { CHECK_AFTER_MS } from "../datasets/queries";
 import { COPIED_FOR_MS } from "../connection/ConnectionStrip";
 import { useBlocker } from "../ui/blocker";
+import { useEscape } from "../ui/escape";
 import { commands } from "../wire/api.gen";
 import type {
   FoundTopology,
@@ -155,6 +156,8 @@ export function FindTopology({ target, onClose }: { target: FindTarget; onClose:
             : plan?.blocked;
 
   useEffect(() => field.current?.focus(), []);
+  // Escape closes it wherever focus is, as a press on its text or drawings takes it out.
+  useEscape(box, onClose);
   // The field grows to show every transition typed.
   useEffect(() => {
     const el = field.current;

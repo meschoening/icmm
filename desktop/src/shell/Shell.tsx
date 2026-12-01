@@ -12,6 +12,7 @@ import { usePageChangeFocus } from "../ui/pageChangeFocus";
 import { CommandPalette, type PaletteActions } from "./CommandPalette";
 import { useConnection } from "./connection";
 import { pageOf, type PageContext } from "./palette/do";
+import { usePaletteReadsFollow } from "./palette/reads";
 import type { Target } from "./palette/search";
 import { Header } from "./Header";
 
@@ -20,7 +21,9 @@ import { Header } from "./Header";
  * it: the command palette, whose New run opens Submit run (#235), and Find
  * custom topology from it (#222), and the run, topology, start, dataset or
  * config a search finds (#410). Each gives focus back to where it was when
- * it closes; a page it opens takes focus on its heading instead. ⌘, (Ctrl ,
+ * it closes; a page it opens takes focus on its heading instead. It keeps
+ * ⌘K's reads following the feed while it's closed, so it opens current
+ * (#605). ⌘, (Ctrl ,
  * elsewhere) opens Settings from anywhere but over a dialog. It follows
  * the Active platform's runs whatever page is open, for the run-ended
  * notifications and the first run (`runs/follow.ts`).
@@ -30,6 +33,7 @@ export function Shell() {
   useAgentDataFollowsConnection();
   useAgentDataFollowsChanges();
   useRunsFollowed();
+  usePaletteReadsFollow();
   const navigate = useNavigate();
   const router = useRouter();
   const connection = useConnection();

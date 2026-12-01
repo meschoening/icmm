@@ -1,20 +1,22 @@
 /**
  * What ⌘K searches (#408): every page of `list_runs`, `list_datasets` and
- * `list_configs`, and `runs_overview`, read on the palette's first open in
- * a connection and kept in the query cache, under the keys their pages keep
- * them at where they share one. The cache keeps an answer until the change
- * feed marks it stale (`useAgentDataFollowsChanges`); the next open reads it
- * again, so typing never waits on the platform. Until its read of the runs
- * is in, and while the connection is down, it searches the runs Runs and Home
- * hold (their first pages), "so far" while its own read is out (KF03). While
- * the connection is down, it searches what was read, as of when it went. A topology
- * or start typed whole takes one `read_topology` or `read_start`, under the
- * keys Topology and the Start page keep them at. Connected again after a
- * reconnect, it searches what was read before until it has read again
- * (#599); a read that fails meanwhile keeps its group's rows, its failure
- * above them.
+ * `list_configs`, and `runs_overview`, kept in the query cache under the keys
+ * their pages keep them at where they share one. Open or closed, they follow
+ * the feed as an on-screen page's queries do (#605): the shell observes them
+ * (`usePaletteReadsFollow`), so each change `useAgentDataFollowsChanges`
+ * reports reads its topic again, a reconnect reads them all again, and ⌘K
+ * opens over what was current at the last change, or at the drop. Opening it
+ * asks again only for a read that failed. Until its read of the runs is in,
+ * it searches the runs Runs and Home hold (their first pages), "so far" while
+ * its own read is out (KF03). While the connection is down, it searches what
+ * was read, as of when it went. A topology or start typed whole takes one
+ * `read_topology` or `read_start`, under the keys Topology and the Start page
+ * keep them at. Connected again after a reconnect, it searches what was read
+ * before until it has read again (#599); a read that fails meanwhile keeps its
+ * group's rows, its failure above them.
  */
 import {
+  hashKey,
   useQuery,
   useQueryClient,
   type FetchQueryOptions,
@@ -29,7 +31,7 @@ import { allDatasets } from "../../datasets/queries";
 import { agentKey, canAsk, platformOf } from "../../setup/queries";
 import { commands } from "../../wire/api.gen";
 import type { RunList, RunSummary } from "../../wire/types.gen";
-import { useConnection } from "../connection";
+import { getConnection, useConnection } from "../connection";
 import type { GroupKind, Index } from "./search";
 
 /** Every run on the platform, in Runs' order: in flight newest first, then ended latest first. */
@@ -84,6 +86,43 @@ function stateOf(q: UseQueryResult<unknown>, ask: boolean, again: () => void): R
 const askAgain = (client: QueryClient, q: UseQueryResult<unknown>, queryKey: QueryKey) => () =>
   void client.cancelQueries({ queryKey, exact: true }).then(() => q.refetch());
 
+/** ⌘K's four reads on `platform`. */
+const paletteReads = (platform: string) =>
+  [
+    { queryKey: agentKey(platform, "runs", "all"), queryFn: allRuns },
+    { queryKey: agentKey(platform, "runs", "overview"), queryFn: commands.runs_overview },
+    { queryKey: agentKey(platform, "datasets", "all"), queryFn: allDatasets },
+    { queryKey: agentKey(platform, "configs", "all"), queryFn: allConfigs },
+  ] as const;
+
+/**
+ * Keeps ⌘K's reads following the feed whether it's open or not (#605): read as the connection
+ * comes up, and read again whenever one is invalidated while connected (a change the feed
+ * reports, a reconnect), as a page on screen reads its own. It reads them without observing
+ * them, so they never count as on screen: a page's "as of" marks wait only on its own reads
+ * (`useNotReadAgain`, #591). Its reads are of topics Home and Runs already read again on every
+ * change, so a sweep costs one read per topic, not one per observer.
+ */
+export function usePaletteReadsFollow(): void {
+  const client = useQueryClient();
+  const c = useConnection();
+  const ask = canAsk(c);
+  const platform = platformOf(c);
+  useEffect(() => {
+    if (!ask) return;
+    const reads = paletteReads(platform);
+    const read = (i: number) => void client.prefetchQuery(reads[i] as FetchQueryOptions);
+    reads.forEach((_, i) => read(i));
+    const hashes = reads.map((r) => hashKey(r.queryKey));
+    return client.getQueryCache().subscribe((e) => {
+      if (e.type !== "updated" || e.action.type !== "invalidate") return;
+      const i = hashes.indexOf(e.query.queryHash);
+      // The connection's own state, as the invalidation comes in the middle of its change.
+      if (i >= 0 && canAsk(getConnection())) read(i);
+    });
+  }, [client, ask, platform]);
+}
+
 /**
  * The palette's index, the state of each group's reads, and the keys of the reads it searches
  * (`useNotReadAgainOf`).
@@ -97,15 +136,10 @@ export function usePaletteIndex(): {
   const platform = platformOf(c);
   const ask = canAsk(c);
   const client = useQueryClient();
-  const reads = [
-    { queryKey: agentKey(platform, "runs", "all"), queryFn: allRuns },
-    { queryKey: agentKey(platform, "runs", "overview"), queryFn: commands.runs_overview },
-    { queryKey: agentKey(platform, "datasets", "all"), queryFn: allDatasets },
-    { queryKey: agentKey(platform, "configs", "all"), queryFn: allConfigs },
-  ] as const;
-  // Read once as the palette opens, or as the connection comes up while it's open: only what
-  // isn't read or went stale. Its own observers never fetch, so a change the feed reports while
-  // it's open (a running run's, every sweep) waits for the next open (#408).
+  const reads = paletteReads(platform);
+  // The shell keeps them read (`usePaletteReadsFollow`). Opening it, or the connection coming up
+  // while it's open, asks again only for what isn't read: a read that failed, or one invalidated
+  // while nothing observed it.
   useEffect(() => {
     if (!ask) return;
     for (const read of reads) void client.prefetchQuery(read as FetchQueryOptions);

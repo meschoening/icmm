@@ -7,6 +7,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useEscape } from "./escape";
 import { BesideButton, WorkingButton } from "./WorkingButton";
 import type { Working } from "./working";
 
@@ -40,6 +41,10 @@ export function ConfirmDialog({
   const heading = useRef<HTMLHeadingElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => heading.current?.focus(), []);
+  // Escape keeps wherever focus is, as a press on the question's text takes it out.
+  useEscape(box, () => {
+    if (!working?.working.busy()) onKeep();
+  });
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {

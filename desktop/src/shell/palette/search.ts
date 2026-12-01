@@ -343,6 +343,38 @@ export function search(index: Index, words: string[]): Found {
   };
 }
 
+/**
+ * A row `search` found, made again from `index` whether or not `words` still match it (#605):
+ * its run, dataset or config as read now, or its dataset's best now. `undefined` when `index`
+ * no longer holds it, or its group's reads aren't in.
+ */
+export function rowAgain(index: Index, row: Row, words: string[]): Row | undefined {
+  const { runs, overview, datasets, configs } = index;
+  const to = row.to;
+  switch (row.icon) {
+    case "run": {
+      const r = to.to === "run" ? runs?.find((x) => x.id === to.run) : undefined;
+      return r === undefined ? undefined : runRow(r, words);
+    }
+    case "result": {
+      const id = row.key.slice("result ".length);
+      const d = datasets?.find((x) => x.id === id);
+      const best = d === undefined || overview === undefined ? undefined : bestOf(overview, d.id);
+      return d === undefined || best === undefined ? undefined : resultRow(d, best, runs);
+    }
+    case "dataset": {
+      const d = to.to === "dataset" ? datasets?.find((x) => x.id === to.id) : undefined;
+      return d === undefined ? undefined : datasetRow(d, overview);
+    }
+    case "config": {
+      const c = to.to === "config" ? configs?.find((x) => x.id === to.id) : undefined;
+      return c === undefined ? undefined : configRow(c, index.runsPartial ? undefined : runs);
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** A topology typed whole, as its row says it once read: "in progress · val 0.0481" while it fits. */
 export function topologyRow(
   ref: { run: number; graph: number; openState: number },

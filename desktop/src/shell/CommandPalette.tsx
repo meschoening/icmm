@@ -8,7 +8,10 @@
  * the connection is down it searches what was read, a strip under the query
  * saying as of when; connected again, the strip stays until what it searches
  * has been read again (#599), and a read that fails meanwhile heads its
- * group, above the rows it kept. Its empty query shows Recently opened
+ * group, above the rows it kept. Its reads follow the feed open or closed
+ * (#605): it opens over what was current at the last change, and while it's
+ * open each row shown takes its new values in place, its rows, their order
+ * and the selection holding until the query changes. Its empty query shows Recently opened
  * (#411): the last 5 pages opened on the platform, worded as they are now,
  * one deleted since left out. Do (#412, `palette/do.tsx`) is what ICMM can do from the page it
  * opened over; while the platform isn't connected, the rows that need it are
@@ -27,6 +30,7 @@ import { usePlatforms } from "../settings/commands";
 import { reportHere } from "../report/fromHere";
 import { failureBox, inSentence } from "../setup/form";
 import { clock } from "../ui/clock";
+import { useEscape } from "../ui/escape";
 import { useNotReadAgainOf } from "../setup/queries";
 import { heardAtOf, useConnection } from "./connection";
 import { SearchIcon } from "./icons";
@@ -62,6 +66,7 @@ import {
   factWords,
   parseQuery,
   recentRows,
+  rowAgain,
   search,
   startRow,
   topologyRow,
@@ -118,6 +123,16 @@ function said(w: Words, words: string[]): ReactNode[] {
   );
 }
 
+/**
+ * The rows each group showed first for `query`, and Do's once every group's reads were in, for
+ * the connection's state then (Connect goes once it's connected).
+ */
+interface Held {
+  query: string;
+  groups: Partial<Record<GroupKind, Row[]>>;
+  do?: { status: string; commands: Command[] };
+}
+
 /** One of the list's selectable rows. */
 type Option =
   | { kind: "row"; row: Row }
@@ -153,19 +168,25 @@ export function CommandPalette({
   page?: PageContext;
 }) {
   const pageRun = page.run;
-  // Its groups' reads are asked as it opens, so their counts start here at the earliest (KF04).
+  // A group's read still out is counted from here at the earliest (KF04): one asked at the
+  // connect, while it was closed, has been out longer than it says, never less.
   const [openedAt] = useState(() => Date.now());
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
   // The palette opens to type in.
   useEffect(() => input.current?.focus(), []);
+  // Escape closes it wherever focus is: a press on what floats over its scrim (the selection
+  // bar) takes focus out of it.
+  useEscape(dialog, onClose);
   const [query, setQuery] = useState("");
   const [at, setAt] = useState(0);
   // The groups whose "N more" was opened, for this query.
   const [opened, setOpened] = useState<GroupKind[]>([]);
   // Whether the last move was a key's, so the row it lands on scrolls into view.
   const keyed = useRef(false);
+  // Each group's rows as it first showed them for `query`, held until the query changes (#605).
+  const [held, setHeld] = useState<Held>({ query: "", groups: {} });
 
   const connection = useConnection();
   const platforms = usePlatforms();
@@ -215,7 +236,7 @@ export function CommandPalette({
       ? String((error as { message?: unknown })?.message ?? error)
       : failureBox(error, task, platform).what;
 
-  // The groups' reads are asked as it opens, or as the connection comes up while it's open.
+  // Counted from its open, or from the connection coming up while it's open.
   const asked =
     connection.status === "connected" && connection.since !== null
       ? Math.max(openedAt, connection.since)
@@ -245,15 +266,27 @@ export function CommandPalette({
   let none: { what: ReactNode; hint?: ReactNode } | undefined;
 
   let found: Found | undefined;
+  // Its reads follow the feed while it's open (#605): once a group shows its rows for the query,
+  // those rows, in that order, stay until the query changes, each with its values as read now (a
+  // live val, a state, a count). One submitted or deleted meanwhile comes or goes at the next
+  // keystroke; one gone meanwhile keeps its values as last read.
+  let hold: Held = held.query === query ? held : { query, groups: {} };
   if (q.kind === "words" && typed) {
-    found = search(index, words);
+    found = { ...search(index, words) };
     for (const kind of GROUP_KINDS) {
       // A group still reading, or whose read failed, says so in its rows' place; a failed read
       // that kept what it read before heads its rows instead (#599).
       const state = reads[kind];
       const line = lineOf(kind, state);
-      const rows =
+      let rows =
         line === undefined || ("failed" in line && line.kept === true) ? found[kind] : undefined;
+      // Rows from what Runs and Home hold give way to its own read's once it's in.
+      if (rows !== undefined && state.kind !== "so far") {
+        const before = hold.groups[kind];
+        if (before === undefined) hold = { ...hold, groups: { ...hold.groups, [kind]: rows } };
+        else rows = before.map((row) => rowAgain(index, row, words) ?? row);
+        found[kind] = rows;
+      }
       if ((line !== undefined && "reading" in line) || state.kind === "so far") reading = true;
       if (rows === undefined || (line !== undefined && rows.length === 0)) {
         if (line !== undefined)
@@ -354,7 +387,7 @@ export function CommandPalette({
 
   const pageDataset =
     page.dataset === undefined ? undefined : index.datasets?.find((d) => d.id === page.dataset);
-  const dos =
+  const fresh =
     q.kind !== "words"
       ? []
       : doCommands({
@@ -383,6 +416,18 @@ export function CommandPalette({
               : undefined,
           report: reportHere.side(),
         });
+  // Do's rows hold too, once what they're made from is read: a sweep can't slip a command in above
+  // the selection (#605).
+  let dos = fresh;
+  if (hold.do !== undefined && hold.do.status === connection.status) {
+    const now = new Map(fresh.map((command) => [command.key, command]));
+    dos = hold.do.commands.map((command) => now.get(command.key) ?? command);
+  } else if (q.kind === "words" && GROUP_KINDS.every((kind) => reads[kind].kind === "in")) {
+    hold = { ...hold, do: { status: connection.status, commands: fresh } };
+  } else if (hold.do !== undefined) {
+    hold = { ...hold, do: undefined };
+  }
+  if (hold !== held) setHeld(hold);
   if (dos.length > 0) {
     matches += typed ? dos.length : 0;
     const gray = connection.status !== "connected";
@@ -502,7 +547,14 @@ export function CommandPalette({
 
   let n = 0;
   return createPortal(
-    <div className="fd-scrim">
+    <div
+      className="fd-scrim"
+      // A press anywhere but the query keeps focus where it is, so its keys go on working (Escape,
+      // ↑↓, ↵); a row's or button's click still does what it does.
+      onMouseDown={(e) => {
+        if (e.target !== input.current) e.preventDefault();
+      }}
+    >
       <div
         ref={dialog}
         className={typed ? "palette typed" : "palette"}
