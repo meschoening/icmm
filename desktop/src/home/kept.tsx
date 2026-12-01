@@ -2,16 +2,20 @@
  * Whether Home shows its reads as of when the connection went (#386, #388),
  * for each of its regions to read: not connected, below the platform's card
  * (`kept`, LaptopHomeOffline's `kept` view), or while it reconnects
- * (LaptopMain's `reconnecting`). Either way pulses stop, and an action that
- * needs the platform's agent (Open its log, Resume) is gray with why: `offFor`
- * words its hover, "Connect to McKelvey HPC to resume".
+ * (LaptopMain's `reconnecting`), and connected again until it has read again
+ * (LaptopMain's `refreshing`, #591). Each way pulses stop; but for the last, an
+ * action that needs the platform's agent (Open its log, Resume) is gray with
+ * why: `offFor` words its hover, "Connect to McKelvey HPC to resume".
  */
 import { createContext, useContext } from "react";
 
 export interface HomeKept {
   /** Not connected: the platform's card, then Home as of when the connection went. */
   kept: boolean;
-  /** Not connected or reconnecting: Home's reads are as of `asOf`, and pulses stop. */
+  /**
+   * Not connected, reconnecting, or connected again before what's on screen is read again
+   * (#591): Home's reads are as of `asOf`, and pulses stop.
+   */
   stale: boolean;
   /** When the connection went, in Unix ms, while `stale`. */
   asOf: number | undefined;

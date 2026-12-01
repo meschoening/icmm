@@ -7,12 +7,22 @@
  * A change the runs database's feed reports, from this computer or another,
  * reads its topic again (`useAgentDataFollowsChanges`).
  */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  notifyManager,
+  useQuery,
+  useQueryClient,
+  type Query,
+  type QueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import { listen } from "@tauri-apps/api/event";
 import { inApp } from "../ipc";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
+  backOf,
   getConnection,
+  holdWent,
+  lastBack,
   useConnection,
   watchConnection,
   type ConnectionState,
@@ -43,6 +53,15 @@ export function useAgentDataFollowsConnection(): void {
       const before = was;
       const now = getConnection().status;
       was = now;
+      // Gone again before the screen read again: what it shows is still as of the contact
+      // before, not this one (#591). Its queries are still on, as the page last rendered.
+      const c = getConnection();
+      if (before === "connected" && c.status !== "connected" && c.status !== "none") {
+        const back = lastBack(c.platformId);
+        if (back !== null && readBefore(queries, back.platformId, back.at, true)) {
+          holdWent(back.platformId, back.heardAt);
+        }
+      }
       if (now === before || now !== "connected") return;
       if (before === "reconnecting") {
         void queries.invalidateQueries({ queryKey: ["agent"] });
@@ -51,6 +70,86 @@ export function useAgentDataFollowsConnection(): void {
       }
     });
   }, [queries]);
+}
+
+/**
+ * Whether a query of the platform's, observed (`active`: and enabled), holds
+ * what it read before `at` and was asked again since without an answer (a
+ * failure leaves it so). A read that has landed since doesn't, so a clock set
+ * back can't hold the marks.
+ */
+function readBefore(queries: QueryClient, platformId: string, at: number, active: boolean) {
+  return queries
+    .getQueryCache()
+    .findAll({ queryKey: ["agent", platformId] })
+    .filter((q) => (active ? q.isActive() : q.getObserversCount() > 0))
+    .some((q) => heldFrom(q, at));
+}
+
+/** Whether `q` holds what it read before `at`, asked again since without an answer. */
+const heldFrom = ({ state: s }: Query, at: number) =>
+  s.data !== undefined && s.isInvalidated && s.dataUpdatedAt < at;
+
+/**
+ * Until the screen has read again after a reconnect: from "connected", while
+ * any agent query on screen (an enabled one, observed) still holds what it
+ * read before the connection came back, when the lost connection was last
+ * heard; else `undefined`. A page's marks say "as of" it till then, and all go
+ * together, so no region reads as live on values from before (#591). A read
+ * that fails after the connect still holds what it read before, so its marks
+ * stay. A page opened later, on reads cached from before, holds them too until
+ * they're read again.
+ */
+export function useNotReadAgain(): number | undefined {
+  const queries = useQueryClient();
+  const back = backOf(useConnection());
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      // Batched, as TanStack's own hooks subscribe, so a query made in a render tells it after.
+      back === null
+        ? () => {}
+        : queries.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
+    [queries, back],
+  );
+  return useSyncExternalStore(subscribe, () => {
+    if (back === null) return undefined;
+    // The first render connected, the page's queries are still off as they were while it
+    // reconnected (they turn on in its effects): the ones it observes speak for it till then.
+    const on = queries
+      .getQueryCache()
+      .findAll({ queryKey: ["agent", back.platformId], type: "active" }).length;
+    return readBefore(queries, back.platformId, back.at, on > 0) ? back.heardAt : undefined;
+  });
+}
+
+/**
+ * `useNotReadAgain` for the reads at `keys`, observed or not: ⌘K's, whose
+ * observers never fetch (#599). After a reconnect, while any of them holds
+ * what it read before the connection came back, when the lost connection was
+ * last heard; else `undefined`. A read that fails after the connect still
+ * holds what it read before. Gone again before they're read again, they're
+ * still as of then, not of the contact since.
+ */
+export function useNotReadAgainOf(keys: readonly QueryKey[]): number | undefined {
+  const queries = useQueryClient();
+  const c = useConnection();
+  const back = c.status === "none" ? null : lastBack(c.platformId);
+  const subscribe = useCallback(
+    (onChange: () => void) =>
+      back === null
+        ? () => {}
+        : queries.getQueryCache().subscribe(notifyManager.batchCalls(onChange)),
+    [queries, back],
+  );
+  return useSyncExternalStore(subscribe, () => {
+    if (back === null) return undefined;
+    const cache = queries.getQueryCache();
+    const held = keys.some((queryKey) => {
+      const q = cache.find({ queryKey, exact: true });
+      return q !== undefined && heldFrom(q, back.at);
+    });
+    return held ? back.heardAt : undefined;
+  });
 }
 
 /** The event each change in the Active platform's runs database comes as. */

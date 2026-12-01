@@ -339,7 +339,8 @@ function HomeReading({ where, onRetry }: { where: string; onRetry: () => void })
 /**
  * Whether Home's reads are as of when the connection went: below the card
  * once it's gone (`kept`, only for a session that was connected and read
- * them), or while it reconnects; and what an action that needs the agent
+ * them), or while it reconnects, and connected again until what's on
+ * screen is read again (#591); and what an action that needs the agent
  * waits on.
  */
 function useKeptView(
@@ -349,9 +350,11 @@ function useKeptView(
   live: boolean,
 ): HomeKept {
   const c = useConnection();
-  if (platform === undefined || c.status === "connected" || asOf === undefined) {
+  if (platform === undefined || asOf === undefined) {
     return { kept: false, stale: false, asOf: undefined, waitOn: undefined };
   }
+  // Connected again and not yet read again: still as of then, and its actions work (#591).
+  if (c.status === "connected") return { kept: false, stale: true, asOf, waitOn: undefined };
   const where = inSentence(platform);
   if (live) {
     return { kept: false, stale: true, asOf, waitOn: `Wait for ${where} to reconnect` };

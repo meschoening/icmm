@@ -815,7 +815,9 @@ function LogBox({
   empty: (read: LogRead | undefined) => { say: string; meta: string } | undefined;
   controls: ReactNode;
 }) {
-  const offline = asOf !== undefined;
+  // Connected again, it reads and follows before the page has read again (#591).
+  const connected = useConnection().status === "connected";
+  const offline = asOf !== undefined && !connected;
   const shownPath = useShownPath(platform);
   const [follow, setFollow] = useState(true);
   /** Lines below the view when Follow went off: the count of new ones starts there. */

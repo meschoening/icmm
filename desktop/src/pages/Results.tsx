@@ -326,7 +326,7 @@ export function ResultsPage() {
   const exporting = useExportCsv(
     ask,
     leaderboardName(shown?.groups.dataset.name ?? name, shown?.group ?? group),
-    platform === undefined || (c.status === "connected" && kept.asOf === undefined)
+    platform === undefined || c.status === "connected"
       ? undefined
       : `Connect to ${inSentence(platform)} to export.`,
   );

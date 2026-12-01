@@ -77,11 +77,33 @@ const listeners = new Set<() => void>();
  * agent last heard, if it was lost, else the moment it ended (RF15, #368).
  * A page opened while not connected shows what it read as of then.
  */
-let went: { platformId: string; at: number } | null = null;
+let went: { platformId: string; at: number; held?: boolean } | null = null;
+
+/**
+ * When the connection came back from reconnecting, and when the lost one was
+ * last heard: what a page read before then is as of that (#591).
+ */
+let back: Back | null = null;
+
+/** A connection back from reconnecting: when it came back, and its last contact before. */
+export interface Back {
+  platformId: string;
+  /** When it came back, on this page's clock: a read that lands from then is read afresh. */
+  at: number;
+  /** When the lost connection's agent was last heard. */
+  heardAt: number;
+}
 
 export function setConnection(next: ConnectionState): void {
   const before = current;
   if (next.status === "connected") {
+    if (before.status === "reconnecting" && before.platformId === next.platformId) {
+      const at = Date.now();
+      const heard = went?.platformId === next.platformId ? went.at : null;
+      back = { platformId: next.platformId, at, heardAt: heard ?? before.heardAt ?? at };
+    } else if (before.status !== "connected") {
+      back = null;
+    }
     went = null;
   } else if (before.status === "connected") {
     const heard = next.status === "reconnecting" ? next.heardAt : null;
@@ -152,10 +174,31 @@ function fromDesktop(s: DesktopState): ConnectionState {
  * it's up, or when it never was this session.
  */
 export const heardAtOf = (c: ConnectionState): number | null => {
-  if (c.status === "reconnecting") return c.heardAt;
+  if (c.status === "reconnecting") {
+    return went?.platformId === c.platformId && went.held === true ? went.at : c.heardAt;
+  }
   if (c.status === "connected" || c.status === "none") return null;
   return went?.platformId === c.platformId ? went.at : null;
 };
+
+/**
+ * The connection's return from reconnecting, while it's up: `null` while it
+ * isn't, or when it came up any other way, since then nothing is kept (#591).
+ */
+export const backOf = (c: ConnectionState): Back | null =>
+  c.status === "connected" && back?.platformId === c.platformId ? back : null;
+
+/** The platform's last return from reconnecting, up or not since; `null` with none. */
+export const lastBack = (platformId: string): Back | null =>
+  back?.platformId === platformId ? back : null;
+
+/**
+ * The connection went again before the screen had read again since it came
+ * back (#591): what the pages show is as of `at`, the contact before.
+ */
+export function holdWent(platformId: string, at: number): void {
+  if (went?.platformId === platformId) went = { platformId, at, held: true };
+}
 
 export function useConnection(): ConnectionState {
   return useSyncExternalStore(subscribe, getConnection);

@@ -9,7 +9,10 @@
  * hold (their first pages), "so far" while its own read is out (KF03). While
  * the connection is down, it searches what was read, as of when it went. A topology
  * or start typed whole takes one `read_topology` or `read_start`, under the
- * keys Topology and the Start page keep them at.
+ * keys Topology and the Start page keep them at. Connected again after a
+ * reconnect, it searches what was read before until it has read again
+ * (#599); a read that fails meanwhile keeps its group's rows, its failure
+ * above them.
  */
 import {
   useQuery,
@@ -48,21 +51,29 @@ export async function allRuns(): Promise<RunSummary[]> {
 
 /**
  * A read's state, for its group: in; still being read, with what pages hold searched meanwhile
- * ("so far"); still being read, which Try again asks again (KF04); failed; or not read and can't
- * be.
+ * ("so far"); still being read, which Try again asks again (KF04); failed, `kept` when what it
+ * read before is still searched, below the failure (#599); or not read and can't be.
  */
 export type ReadState =
   | { kind: "in" }
   | { kind: "so far" }
   | { kind: "reading"; retry: () => void }
-  | { kind: "failed"; error: unknown; retry: () => void }
+  | { kind: "failed"; error: unknown; retry: () => void; kept: boolean }
   | { kind: "none" };
 
 function stateOf(q: UseQueryResult<unknown>, ask: boolean, again: () => void): ReadState {
-  if (q.data !== undefined) return { kind: "in" };
-  if (q.isError && !q.isFetching) {
-    return { kind: "failed", error: q.error, retry: () => void q.refetch() };
+  // Not connected, what was read is searched as of when the connection went, whatever the last
+  // ask came to.
+  const failed = q.isError && !q.isFetching && (ask || q.data === undefined);
+  if (failed) {
+    return {
+      kind: "failed",
+      error: q.error,
+      retry: () => void q.refetch(),
+      kept: q.data !== undefined,
+    };
   }
+  if (q.data !== undefined) return { kind: "in" };
   return ask ? { kind: "reading", retry: again } : { kind: "none" };
 }
 
@@ -73,8 +84,15 @@ function stateOf(q: UseQueryResult<unknown>, ask: boolean, again: () => void): R
 const askAgain = (client: QueryClient, q: UseQueryResult<unknown>, queryKey: QueryKey) => () =>
   void client.cancelQueries({ queryKey, exact: true }).then(() => q.refetch());
 
-/** The palette's index, and the state of each group's reads. */
-export function usePaletteIndex(): { index: Index; reads: Record<GroupKind, ReadState> } {
+/**
+ * The palette's index, the state of each group's reads, and the keys of the reads it searches
+ * (`useNotReadAgainOf`).
+ */
+export function usePaletteIndex(): {
+  index: Index;
+  reads: Record<GroupKind, ReadState>;
+  searched: QueryKey[];
+} {
   const c = useConnection();
   const platform = platformOf(c);
   const ask = canAsk(c);
@@ -100,9 +118,8 @@ export function usePaletteIndex(): { index: Index; reads: Record<GroupKind, Read
   const configs = useQuery({ ...reads[3], enabled: false });
   // Until the palette's own read is in, the runs Runs and Home read (their first pages) are
   // searched: "so far" while its read is out, and, not connected, what was read.
-  const listedPages = client.getQueryData<InfiniteData<RunList>>(
-    agentKey(platform, "runs", "list", "", null, null),
-  )?.pages;
+  const listedKey = agentKey(platform, "runs", "list", "", null, null);
+  const listedPages = client.getQueryData<InfiniteData<RunList>>(listedKey)?.pages;
   const listed = listedPages?.flatMap((p) => p.runs);
   const state = (q: UseQueryResult<unknown>, i: number) =>
     stateOf(q, ask, askAgain(client, q, reads[i].queryKey));
@@ -110,7 +127,7 @@ export function usePaletteIndex(): { index: Index; reads: Record<GroupKind, Read
   const runsRead = runs.data ?? (own.kind === "failed" ? undefined : listed);
   const runsState: ReadState =
     runs.data !== undefined
-      ? { kind: "in" }
+      ? own
       : runsRead === undefined
         ? own
         : own.kind === "reading"
@@ -146,6 +163,10 @@ export function usePaletteIndex(): { index: Index; reads: Record<GroupKind, Read
       datasets: datasetsState,
       configs: state(configs, 3),
     },
+    searched: [
+      ...reads.map((r) => r.queryKey),
+      ...(runs.data === undefined && runsRead !== undefined ? [listedKey] : []),
+    ],
   };
 }
 
@@ -199,17 +220,24 @@ export function useTypedReads(
       }),
     enabled: start !== undefined && ask,
   });
+  const tState =
+    topology === undefined
+      ? undefined
+      : stateOf(t, ask, askAgain(client, t, topologyKey(platform, topology)));
+  const sState =
+    start === undefined
+      ? undefined
+      : stateOf(s, ask, askAgain(client, s, startKey(platform, start)));
+  // One the platform no longer has matches nothing, so what it read before isn't searched.
+  const gone = (state: ReadState | undefined) =>
+    state?.kind === "failed" && (state.error as { code?: string })?.code === "not_found";
   return {
-    topology:
-      topology === undefined
-        ? undefined
-        : {
-            data: t.data,
-            state: stateOf(t, ask, askAgain(client, t, topologyKey(platform, topology))),
-          },
-    start:
-      start === undefined
-        ? undefined
-        : { data: s.data, state: stateOf(s, ask, askAgain(client, s, startKey(platform, start))) },
+    // A typed topology or start is searched too.
+    searched: [
+      ...(topology === undefined || gone(tState) ? [] : [topologyKey(platform, topology)]),
+      ...(start === undefined || gone(sState) ? [] : [startKey(platform, start)]),
+    ],
+    topology: tState === undefined ? undefined : { data: t.data, state: tState },
+    start: sState === undefined ? undefined : { data: s.data, state: sState },
   };
 }

@@ -6,9 +6,11 @@
  * (`#214/T12.3`, `214/12.3/37`) is one row, read once. Each group reads on
  * its own: "Reading runs…" while it's read, its failure with Try again. While
  * the connection is down it searches what was read, a strip under the query
- * saying as of when. Its empty query shows Recently opened (#411): the last 5
- * pages opened on the platform, worded as they are now, one deleted since
- * left out. Do (#412, `palette/do.tsx`) is what ICMM can do from the page it
+ * saying as of when; connected again, the strip stays until what it searches
+ * has been read again (#599), and a read that fails meanwhile heads its
+ * group, above the rows it kept. Its empty query shows Recently opened
+ * (#411): the last 5 pages opened on the platform, worded as they are now,
+ * one deleted since left out. Do (#412, `palette/do.tsx`) is what ICMM can do from the page it
  * opened over; while the platform isn't connected, the rows that need it are
  * gray.
  */
@@ -25,6 +27,7 @@ import { usePlatforms } from "../settings/commands";
 import { reportHere } from "../report/fromHere";
 import { failureBox, inSentence } from "../setup/form";
 import { clock } from "../ui/clock";
+import { useNotReadAgainOf } from "../setup/queries";
 import { heardAtOf, useConnection } from "./connection";
 import { SearchIcon } from "./icons";
 import {
@@ -132,11 +135,11 @@ interface Shown {
   options: Option[];
   /**
    * "Reading runs…", which from `SLOW_S` says how long and offers Try again (KF04); or a failed
-   * read's sentence and Try again.
+   * read's sentence and Try again, `kept` when what it read before is searched below it (#599).
    */
   line?:
     | { reading: string; read: string; since?: number; retry: () => void }
-    | { failed: string; retry: () => void };
+    | { failed: string; retry: () => void; kept?: boolean };
 }
 
 export function CommandPalette({
@@ -173,7 +176,7 @@ export function CommandPalette({
           type: "ssh" as const,
           name: connection.platform,
         });
-  const { index, reads } = usePaletteIndex();
+  const { index, reads, searched } = usePaletteIndex();
   const client = useQueryClient();
   const recents = useRecentlyOpened();
   const recentReads = useRecentReads(recents);
@@ -203,6 +206,8 @@ export function CommandPalette({
       ? { run: q.run, graph: q.graph, openState: q.openState, start: q.start }
       : undefined;
   const one = useTypedReads(topologyRef, startRef);
+  // Connected again, what it searches is as of the last contact until it's all read again (#599).
+  const notReadAgain = useNotReadAgainOf([...searched, ...one.searched]);
   const words = q.kind === "words" ? q.words : [];
 
   const failureWords = (error: unknown, task: Parameters<typeof failureBox>[1]) =>
@@ -228,6 +233,7 @@ export function CommandPalette({
       return {
         failed: failureWords(state.error, kind === "results" ? "runs" : kind),
         retry: state.retry,
+        kept: state.kept,
       };
     }
     return undefined;
@@ -242,12 +248,14 @@ export function CommandPalette({
   if (q.kind === "words" && typed) {
     found = search(index, words);
     for (const kind of GROUP_KINDS) {
-      // A group still reading, or whose read failed, says so in its rows' place.
-      const line = lineOf(kind, reads[kind]);
-      const rows = line === undefined ? found[kind] : undefined;
-      if ((line !== undefined && "reading" in line) || reads[kind].kind === "so far")
-        reading = true;
-      if (rows === undefined) {
+      // A group still reading, or whose read failed, says so in its rows' place; a failed read
+      // that kept what it read before heads its rows instead (#599).
+      const state = reads[kind];
+      const line = lineOf(kind, state);
+      const rows =
+        line === undefined || ("failed" in line && line.kept === true) ? found[kind] : undefined;
+      if ((line !== undefined && "reading" in line) || state.kind === "so far") reading = true;
+      if (rows === undefined || (line !== undefined && rows.length === 0)) {
         if (line !== undefined)
           shown.push({ key: kind, label: GROUP_LABEL[kind], options: [], line });
         continue;
@@ -260,7 +268,7 @@ export function CommandPalette({
         row,
       }));
       if (!open) options.push({ kind: "more", group: kind, count: rows.length - GROUP_ROWS });
-      shown.push({ key: kind, label: GROUP_LABEL[kind], options });
+      shown.push({ key: kind, label: GROUP_LABEL[kind], options, line });
     }
   } else if (q.kind === "topology" || q.kind === "start") {
     const run = index.runs?.find((r) => r.id === q.run);
@@ -274,7 +282,7 @@ export function CommandPalette({
       (state.kind === "failed" && (state.error as { code?: string })?.code === "not_found")
     ) {
       none = nothingMatches(query);
-    } else if (state.kind === "failed") {
+    } else if (state.kind === "failed" && !state.kept) {
       shown.push({
         key: "results",
         label: "Results",
@@ -295,7 +303,20 @@ export function CommandPalette({
           ? topologyRow(q, run, one.topology?.data)
           : startRow(q, run, one.start?.data, index.overview);
       matches += 1;
-      shown.push({ key: "results", label: "Results", options: [{ kind: "row", row }] });
+      shown.push({
+        key: "results",
+        label: "Results",
+        options: [{ kind: "row", row }],
+        // Read again and failed, it keeps what it read before, below the failure (#599).
+        line:
+          state.kind === "failed"
+            ? {
+                failed: failureWords(state.error, { reading: name }),
+                retry: state.retry,
+                kept: true,
+              }
+            : undefined,
+      });
     }
   } else if (q.kind === "bare") {
     // The example is a topology that's there: the newest run's best (KF06).
@@ -377,8 +398,10 @@ export function CommandPalette({
     });
   }
   // The groups whose read failed: the count is of what was read, and says what wasn't (#449).
+  // One whose rows it kept was read, as of then; one that kept none the query matches says so too,
+  // in its rows' place (#599).
   const unread = shown
-    .filter((g) => g.line !== undefined && "failed" in g.line)
+    .filter((g) => g.line !== undefined && "failed" in g.line && g.options.length === 0)
     .map((g) => GROUP_NOUN[g.key as GroupKind]?.[1] ?? g.key);
   const failed = unread.length > 0;
   if (typed && none === undefined && matches === 0 && !reading && !failed) {
@@ -462,13 +485,20 @@ export function CommandPalette({
     }
   };
 
-  const asOf = heardAtOf(connection);
-  const strip =
+  const heard = heardAtOf(connection);
+  // What it searches from before a reconnect is as of the contact before it, whatever the
+  // connection does since (#599).
+  const asOf = notReadAgain ?? heard ?? null;
+  // Connected again before what it searches is read again: as of the last contact still, with
+  // no glyph and no lead (#599).
+  const strip: { glyph?: string; lead?: string } | undefined =
     connection.status === "reconnecting"
       ? { glyph: "g g-busy", lead: "Reconnecting…" }
-      : connection.status !== "connected" && asOf !== null
+      : connection.status !== "connected" && heard !== null
         ? { glyph: "g g-off", lead: "Not connected" }
-        : undefined;
+        : connection.status === "connected" && notReadAgain !== undefined
+          ? {}
+          : undefined;
 
   let n = 0;
   return createPortal(
@@ -505,9 +535,11 @@ export function CommandPalette({
         </div>
         {strip !== undefined && asOf !== null && (
           <div className="pstrip" role="status">
-            <span className={strip.glyph} aria-hidden="true" />
+            {strip.glyph !== undefined && <span className={strip.glyph} aria-hidden="true" />}
             <span>
-              {strip.lead} · as of {clock(asOf, now)}, when the connection went
+              {strip.lead === undefined
+                ? `As of ${clock(asOf, now)}, when the connection went`
+                : `${strip.lead} · as of ${clock(asOf, now)}, when the connection went`}
             </span>
           </div>
         )}

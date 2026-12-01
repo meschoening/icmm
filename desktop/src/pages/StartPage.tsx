@@ -484,6 +484,7 @@ function Shown({
   asOf: number | undefined;
 }) {
   const { run, start, starts, curves, points, snapshot } = reads;
+  const connected = useConnection().status === "connected";
   const fitLanding = useLanding("drift");
   const segment = `T${startRef.graph}.${startRef.openState}`;
   const title = `#${run.id}/${segment}`;
@@ -609,14 +610,14 @@ function Shown({
   });
   const reportStart = why?.report === true ? report.start : fromHere.start;
   useReportFromHere(["about ", { mono: title }, " · start ", { mono: String(n) }], reportStart);
-  const logBlocked =
-    asOf !== undefined
-      ? `Connect to ${inSentence(platform)} to open its log.`
-      : points.length > 0
-        ? undefined
-        : phase === "error"
-          ? "Nothing was logged; Open job log has its error."
-          : "Opens once its first generation is logged.";
+  // Connected again, it opens before the page has read again (#591).
+  const logBlocked = !connected
+    ? `Connect to ${inSentence(platform)} to open its log.`
+    : points.length > 0
+      ? undefined
+      : phase === "error"
+        ? "Nothing was logged; Open job log has its error."
+        : "Opens once its first generation is logged.";
 
   return (
     <div className={asOf === undefined ? "page sp-page" : "page sp-page stale"}>

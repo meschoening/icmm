@@ -6,9 +6,11 @@
  * going blank; and a page opened again while it's down shows what its reads
  * kept, as of then too (RF15, #368). Reconnecting, the reads are read again
  * once it's back, but they're as old as the connection's end, so they're
- * as of then too (#326).
+ * as of then too (#326). Connected again, they stay as of then until what's
+ * on screen has been read again (`useNotReadAgain`, #591).
  */
 import { useState } from "react";
+import { useNotReadAgain } from "../setup/queries";
 
 /** Whether `a` and `b` hold the same reads, field by field. */
 function sameReads(a: object | undefined, b: object | undefined): boolean {
@@ -39,7 +41,8 @@ interface Snapshot<T> {
  * new object holding the same query results is the same view. `platform` is
  * the Active platform's id: reads kept from another one are dropped, since
  * they were never this platform's. `now` is the time of this render, from the
- * page's clock.
+ * page's clock. Connected after reconnecting, the reads are as of the last
+ * contact still, until every read on screen has landed since (#591).
  */
 export function useKept<T extends object>(
   reads: T | undefined,
@@ -51,6 +54,7 @@ export function useKept<T extends object>(
   }: { connected: boolean; live: boolean; platform: string; heardAt?: number | null },
   now: number,
 ): { value: T | undefined; asOf: number | undefined } {
+  const notReadAgain = useNotReadAgain();
   const [kept, setKept] = useState<Snapshot<T>>({
     value: undefined,
     asOf: undefined,
@@ -60,13 +64,17 @@ export function useKept<T extends object>(
   if (kept.platform !== platform) {
     setKept({ value: undefined, asOf: undefined, connected, platform });
   } else if (connected) {
-    if (!kept.connected || !sameReads(kept.value, reads)) {
-      setKept({ value: reads, asOf: undefined, connected: true, platform });
+    // Until the screen has read again, it's as of what it said while reconnecting.
+    const asOf = notReadAgain === undefined ? undefined : kept.asOf;
+    if (!kept.connected || !sameReads(kept.value, reads) || asOf !== kept.asOf) {
+      setKept({ value: reads, asOf, connected: true, platform });
     }
   } else if (kept.connected) {
-    setKept({ ...kept, asOf: heardAt ?? now, connected: false });
+    // Gone again before it read again (#591): still as of the contact before.
+    setKept({ ...kept, asOf: kept.asOf ?? heardAt ?? now, connected: false });
   }
-  if (live) return { value: reads, asOf: connected ? undefined : (kept.asOf ?? heardAt ?? now) };
+  const back = notReadAgain === undefined ? undefined : (kept.asOf ?? notReadAgain);
+  if (live) return { value: reads, asOf: connected ? back : (kept.asOf ?? heardAt ?? now) };
   if (kept.platform !== platform) return { value: undefined, asOf: undefined };
   const value = reads ?? kept.value;
   return { value, asOf: value === undefined ? undefined : (kept.asOf ?? heardAt ?? now) };
