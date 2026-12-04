@@ -50,22 +50,16 @@ export interface SubmitReason {
   why: string;
   /** Something is in the way: Submit run is gray, and `why` says what. */
   blocked: boolean;
-  /** Above `why` when nothing is in the way: the run doesn't need ICMM open (#324, SR02). */
-  keep?: string;
 }
 
-/** The note when nothing is in the way. */
-const CANCEL: SubmitReason = {
-  keep: "It keeps going if you close ICMM.",
-  why: "You can cancel it from the run page at any time.",
-  blocked: false,
-};
+/** The note when nothing is in the way: the run doesn't need ICMM open (#324, SR02). */
+const READY: SubmitReason = { why: "It keeps going if you close ICMM.", blocked: false };
 
 const blocks = (why: string): SubmitReason => ({ why, blocked: true });
 
 /**
  * The reason under Submit run: the first thing in the way, which blocks it,
- * or that a run can be canceled from its page, which doesn't.
+ * or that the run keeps going without ICMM open, which doesn't.
  */
 export function submitReason(s: SubmitState): SubmitReason {
   if (!s.live) return blocks(`Connect to ${inSentence(s.platform)} to submit`);
@@ -91,7 +85,7 @@ export function submitReason(s: SubmitState): SubmitReason {
   const dataset = c.kind === "ready" ? submitBlocker(c.dataset, "Edit config") : undefined;
   if (dataset !== undefined) return blocks(dataset);
   if (s.settingsMissing) return blocks(`Set up ${inSentence(s.platform)} to submit`);
-  return CANCEL;
+  return READY;
 }
 
 /** A detail of a refusal for the raw line: what it names, apart from its sentence. */

@@ -7,7 +7,7 @@ import type { LeaderboardSort } from "../wire/types.gen";
 
 /**
  * Results can open on a dataset (`?dataset=<id>`: Datasets' Best val), one of
- * its runs (`&run=214`: Runs' Results →, which shows that run's group) and a
+ * its runs (`&run=214`: Runs' Results link, which shows that run's group) and a
  * Ranking group (`&data=<scoring digest>`).
  */
 export interface ResultsSearch {

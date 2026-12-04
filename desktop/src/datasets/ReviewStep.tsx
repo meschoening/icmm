@@ -13,13 +13,11 @@ import {
   defaultsWords,
   interpolationWords,
   pointCounts,
-  sheetsUsedWords,
   templateLabel,
   validationGroups,
 } from "./words";
 import { PointsFacts } from "./PointsFacts";
 import { count } from "./format";
-import type { Book } from "./NewDataset";
 import { StepHeader } from "./StepHeader";
 
 function measureWords(f: ProtocolForm): string {
@@ -42,10 +40,8 @@ export interface Taken {
 
 export interface ReviewStepProps {
   platform: string;
-  step: number;
   discard: () => void;
   saving: Working;
-  book: Book;
   name: string;
   setName: (name: string) => void;
   /** A save found the name taken by another computer's dataset. */
@@ -68,11 +64,8 @@ export function ReviewStep(p: ReviewStepProps) {
   const counts = pointCounts(p.forms);
   const groups = validationGroups(p.forms);
   const defaults = p.forms.reduce((n, f) => n + defaultsOf(f).length, 0);
-  const sheets = p.book.workbook.sheets.length;
-  const used = new Set(p.forms.map((f) => f.sheet));
-  const leftOut = p.book.workbook.sheets.map((s) => s.name).filter((s) => !used.has(s));
 
-  let status: string;
+  let status = "";
   let tone: "plain" | "bad" | "wait" = "plain";
   if (p.waiting) {
     status = `Waiting for ${p.platform} to reconnect, then this saves.`;
@@ -84,8 +77,6 @@ export function ReviewStep(p: ReviewStepProps) {
     tone = "bad";
   } else if (p.taken !== null) {
     status = `Saves as ${p.name}`;
-  } else {
-    status = `Saves to ${p.platform}`;
   }
   const blocked = p.blocked
     ? "Fix the values on Protocols first"
@@ -96,7 +87,6 @@ export function ReviewStep(p: ReviewStepProps) {
   return (
     <>
       <StepHeader
-        step={p.step}
         title="Review"
         facts={
           <>
@@ -104,7 +94,7 @@ export function ReviewStep(p: ReviewStepProps) {
             protocols · <PointsFacts counts={counts} />
           </>
         }
-        lede={`Saving makes the dataset on ${p.platform}, ready for a config. To change it later, open it from Datasets: each change saves a new revision, and runs keep the data they were fit to.`}
+        lede="To change it later, open it from Datasets. Each change saves a new revision, and runs keep the data they were fit to."
         status={status}
         tone={tone}
         discard={p.discard}
@@ -245,10 +235,6 @@ export function ReviewStep(p: ReviewStepProps) {
             );
           })}
         </div>
-        <span className="hint">
-          From <span className="mono">{p.book.workbook.name}</span>:{" "}
-          {sheetsUsedWords(p.forms.length, sheets, leftOut)}
-        </span>
       </section>
       <section className="sec" aria-labelledby={`${id}-v`}>
         <h2 id={`${id}-v`} className="label">
@@ -274,8 +260,7 @@ export function ReviewStep(p: ReviewStepProps) {
               .
             </p>
             <span className="hint">
-              Fits leave them out, and Val RMSE scores how well a fit predicts them. To change them,
-              go back to{" "}
+              To change them, go back to{" "}
               <button type="button" className="link" onClick={p.edit}>
                 Protocols
               </button>

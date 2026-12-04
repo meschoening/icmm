@@ -33,19 +33,18 @@ export interface PlatformSettingsProps {
 }
 
 export function PlatformSettings(props: PlatformSettingsProps) {
-  const { platform: p, connection } = props;
+  const { connection } = props;
   const live = connection.status === "connected" || connection.status === "reconnecting";
-  if (connection.status === "not_connected") return <ShowOnceConnected platform={p} />;
+  if (connection.status === "not_connected") return <ShowOnceConnected />;
   return live ? <Live {...props} /> : null;
 }
 
 /** Not connected, or reconnecting before they were ever read: when they show. */
-function ShowOnceConnected({ platform: p }: { platform: SavedPlatform }) {
+function ShowOnceConnected() {
   return (
     <div className="strip">
       <span className="strip-line">
-        {p.name} keeps its Platform settings in its Data folder, so they show here once it’s
-        connected.
+        Its Platform settings show here once it’s connected.
       </span>
     </div>
   );
@@ -96,7 +95,7 @@ function Live({
     );
   }
   if (setup.kind !== "done" && connection.status !== "connected") {
-    return <ShowOnceConnected platform={p} />;
+    return <ShowOnceConnected />;
   }
   if (setup.kind !== "done") {
     return (

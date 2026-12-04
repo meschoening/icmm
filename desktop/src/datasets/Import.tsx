@@ -158,8 +158,7 @@ export function ImportBox({
             Import <span className="mono">{file.file}</span> to {platform}?
           </h2>
           <span className="imp-b">
-            It becomes a new dataset, with the file’s protocols, validation points, interpolation
-            and weights. Runs stay on the platform they ran on.
+            It becomes a new dataset. Runs stay on the platform they ran on.
           </span>
         </div>
         <div className="imp-acts">
@@ -233,17 +232,15 @@ export function ImportBox({
               <InfoIcon />
               <span>
                 <span className="mono ink">{twin.name}</span> on {platform} already holds the same
-                data: the same protocols, points, validation points and weights. Import only if you
-                want a second copy.
+                data. Import only if you want a second copy.
               </span>
             </p>
           )}
         </div>
         <div className="imp-p">
           <span className="flabel">What it holds</span>
+          {/* Its points: the protocols list below it (#617). */}
           <span className="imp-facts">
-            <span className="n">{file.content.protocols.length}</span>{" "}
-            {file.content.protocols.length === 1 ? "protocol" : "protocols"} ·{" "}
             <span className="n">{counts.points}</span> {counts.points === 1 ? "point" : "points"}
             {counts.interpolated > 0 && (
               <>

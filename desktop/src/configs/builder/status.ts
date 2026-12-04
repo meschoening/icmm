@@ -1,10 +1,11 @@
 /**
  * The Config builder's header status line and why Save waits
  * (LaptopConfigBuilder, #180): the section with checks to fix, what a new
- * config still needs, "No changes yet", or that all three sections are
- * valid, with the notes counted; one another computer deleted says so, and
- * saves as a new config (CF04). A save waiting for the connection, and a
- * save's failure, say so in its place, as the wizard's Review step does.
+ * config still needs, "No changes yet", or, once nothing is wrong, "Not
+ * saved yet" or "Unsaved changes" with the notes counted; one another
+ * computer deleted says so, and saves as a new config (CF04). A save
+ * waiting for the connection, and a save's failure, say so in its place,
+ * as the wizard's Review step does.
  * Its notes count is a link to the first of them (#509, F17).
  */
 import { joinAnd } from "../../datasets/format";
@@ -66,7 +67,7 @@ export interface Status {
   /** Why Save can't save now; `undefined` when it can. */
   blocked: string | undefined;
   /** `text` around its notes count ("1 note", "3 notes"), which links to the first of them. */
-  notes?: { before: string; count: string; after: string };
+  notes?: { before: string; count: string };
 }
 
 /** "02 Topology has 3 checks to fix", or "02 Topology and 03 Optimization have 4 …". */
@@ -116,16 +117,16 @@ export function statusOf(s: StatusInput): Status {
     };
   }
   const count = notesWords(s.notes);
-  const [before, after] = s.deleted
-    ? ["Deleted on another computer · all three sections are valid", ""]
+  const said = s.deleted
+    ? "Deleted on another computer"
     : s.editing
-      ? ["Unsaved changes · all three sections are valid", ""]
-      : ["All three sections are valid", " · not saved yet"];
+      ? "Unsaved changes"
+      : "Not saved yet";
   return {
-    text: count === undefined ? before + after : `${before} · ${count}${after}`,
+    text: count === undefined ? said : `${said} · ${count}`,
     tone: "plain",
     mark: blocked === undefined && !s.deleted ? "ok" : null,
     blocked,
-    notes: count === undefined ? undefined : { before: `${before} · `, count, after },
+    notes: count === undefined ? undefined : { before: `${said} · `, count },
   };
 }

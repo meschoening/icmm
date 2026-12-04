@@ -159,22 +159,6 @@ export const WINDOWS = {
   rise: { label: "Rise · 10\u00a0→\u00a090\u00a0%", from: "10", to: "90" },
 } as const;
 
-/**
- * Which of a workbook's sheets a dataset takes, as Review says it: "its one
- * sheet.", "both of its sheets.", "all 5 of its sheets.", or "4 of its 6
- * sheets. README and Notes are left out.".
- */
-export function sheetsUsedWords(used: number, sheets: number, leftOut: string[]): string {
-  if (leftOut.length > 0) {
-    return `${used} of its ${sheets} sheets. ${joinAnd(leftOut)} ${leftOut.length === 1 ? "is" : "are"} left out.`;
-  }
-  return sheets === 1
-    ? "its one sheet."
-    : sheets === 2
-      ? "both of its sheets."
-      : `all ${sheets} of its sheets.`;
-}
-
 /** The sentence a decay window that's refused reads: its rule, in % (#168). */
 export const WINDOW_RULE =
   "Choose two different fractions of the peak, above 0 % and at most 100 %.";
@@ -406,10 +390,10 @@ export function outOfRangeWords(
 /** What the Validation row says under it (#53, #166), by how many points the protocol holds out. */
 export function validationHint(p: { name: string; points: number; held: number }): string {
   if (p.points < 3 && p.held === 0) {
-    return "Too few points to propose any: the proposal needs 3. Click a point to hold it out anyway.";
+    return "Too few points to propose any. The proposal needs 3. Click a point to hold it out anyway.";
   }
   if (p.held > 0) {
-    return "Hollow points are validation points: fits leave them out, and Val RMSE scores how well a fit predicts them. Click a point on the chart to switch it.";
+    return "Hollow points are validation points. Fits leave them out, and Val RMSE scores how well a fit predicts them. Click a point on the chart to switch it.";
   }
   return `${p.name} has no validation points, so it counts only toward Train RMSE.`;
 }

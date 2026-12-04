@@ -62,6 +62,7 @@ import {
 } from "./model";
 import { ProtocolBuilder } from "./ProtocolBuilder";
 import { ReportFromHere } from "../../report/ReportFromHere";
+import { CRUMB } from "../../ui/crumbs";
 
 export function NewProtocolPage() {
   const { id } = useParams({ from: "/datasets/$id/new-protocol" });
@@ -116,8 +117,8 @@ function SavedProtocol({ id, editing }: { id: string; editing: string | null }) 
   if (platform === undefined || c.status !== "connected") {
     return (
       <Waiting id={id} editing={editing} title={title}>
-        <ShowOnceConnected platform={platform} one>
-          this dataset
+        <ShowOnceConnected platform={platform} subject="one">
+          This dataset
         </ShowOnceConnected>
       </Waiting>
     );
@@ -169,17 +170,19 @@ function Waiting({
     <div className="page ds-page">
       <section className="ds-head">
         <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/datasets" className="link">
+          <Link to="/datasets" className="link" activeOptions={CRUMB}>
             Datasets
           </Link>
           <span aria-hidden="true">/</span>
-          <Link to="/datasets/$id" params={{ id }} className="link mono">
+          <Link to="/datasets/$id" params={{ id }} className="link mono" activeOptions={CRUMB}>
             {name ?? "Dataset"}
           </Link>
           <span aria-hidden="true">/</span>
-          <span className={editing === null ? undefined : "mono"} aria-current="page">
-            {editing ?? "New protocol"}
-          </span>
+          {editing !== null && (
+            <span className="mono" aria-current="page">
+              {editing}
+            </span>
+          )}
         </nav>
         <PageHeading>{title}</PageHeading>
       </section>

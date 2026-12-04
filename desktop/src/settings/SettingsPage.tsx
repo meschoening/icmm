@@ -1,7 +1,6 @@
 /**
  * Settings (LaptopSettings, LaptopPlatformForm, LaptopConnection): the
- * compute platforms this computer knows, under a facts line naming the
- * Active platform and its connection. Each saved platform has a card, This
+ * compute platforms this computer knows. Each saved platform has a card, This
  * computer last; Add puts a new card at the top, and Edit opens a card into
  * its form (as `?edit=<id>` does, which Home's Edit uses). The Active
  * platform's card also holds its Platform settings, which Change settings
@@ -22,7 +21,6 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { settingsFacts } from "../connection/view";
 import { inApp } from "../ipc";
 import { PageHeading } from "../ui/PageHeading";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -43,7 +41,6 @@ import { SshFormCard } from "./SshFormCard";
 import { ReportFromHere } from "../report/ReportFromHere";
 
 export function SettingsPage() {
-  const facts = settingsFacts(useConnection());
   const platforms = useRef<PlatformsHandle>(null);
   const list = usePlatforms().data?.platforms ?? [];
   const main = useRef<HTMLDivElement>(null);
@@ -71,7 +68,6 @@ export function SettingsPage() {
       <div className="settings-main" ref={main}>
         <div className="page-head">
           <PageHeading>Settings</PageHeading>
-          {facts !== undefined && <p className="facts">{facts}</p>}
         </div>
         <ReportFromHere name="Settings" />
         <Platforms ref={platforms} />
@@ -498,7 +494,6 @@ function Platforms({ ref }: { ref: Ref<PlatformsHandle> }) {
             key={p.id}
             platform={p}
             connection={c}
-            launch={launch === p.id}
             onEdit={() =>
               guarded(() => openForm({ kind: "edit", id: p.id }), {
                 kind: "open",

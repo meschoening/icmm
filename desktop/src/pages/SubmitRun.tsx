@@ -8,8 +8,9 @@
  * on the page.
  *
  * Under the head, four tiles say the work, its time, when it begins and what it
- * writes, and the Platform aside where it runs, when it would begin and what
- * happens after (`submit/usePlan.ts` puts the numbers together).
+ * writes, and the Platform aside where it runs and when it would begin
+ * (`submit/usePlan.ts` puts the numbers together). Under the heading, while not
+ * connected, is as of when the page's reads are.
  *
  * A submit that is accepted opens the run's page; one that is refused, or
  * whose answer was lost, says so in a box above the head and keeps focus on
@@ -34,7 +35,7 @@ import { heardAtOf, useConnection } from "../shell/connection";
 import { ConfigCard } from "../submit/ConfigCard";
 import { useKept } from "../submit/kept";
 import { PlatformAside } from "../submit/PlatformAside";
-import { nameOf, settled, shownOf, type Reads, type Seen } from "../submit/shown";
+import { settled, shownOf, type Reads, type Seen } from "../submit/shown";
 import { useSubmitRun } from "../submit/submit";
 import { Tiles } from "../submit/Tiles";
 import { useNumberReads, usePlan } from "../submit/usePlan";
@@ -46,6 +47,7 @@ import { WorkingButton } from "../ui/WorkingButton";
 import type { WireError } from "../wire/types.gen";
 import { useShownPath } from "../ui/paths";
 import { ReportFromHere } from "../report/ReportFromHere";
+import { CRUMB } from "../ui/crumbs";
 
 /** Submit run's reason, under it. */
 const WHY_ID = "sub-why";
@@ -108,7 +110,6 @@ export function SubmitRunPage() {
     settings: numbers.settings,
     timings: numbers.timings,
     content: numbers.content,
-    summary,
   };
 
   // Once the connection is gone, the page goes on showing what it last read.
@@ -212,7 +213,6 @@ export function SubmitRunPage() {
           connected,
         )
       : undefined;
-  const name = listed === undefined || shown === undefined ? undefined : nameOf(shown);
 
   return (
     <div className="page sub-page">
@@ -220,24 +220,19 @@ export function SubmitRunPage() {
       <section className="sub-head">
         <div className="sub-head-text">
           <nav aria-label="Breadcrumb" className="crumbs">
-            <Link to="/runs" className="link" {...besideProps(submit.working)}>
+            <Link
+              to="/runs"
+              className="link"
+              activeOptions={CRUMB}
+              {...besideProps(submit.working)}
+            >
               Runs
             </Link>
             <span aria-hidden="true">/</span>
-            <span aria-current="page">Submit run</span>
           </nav>
           <PageHeading>Submit run</PageHeading>
-          {platform !== undefined && (
-            <p className="facts">
-              {name !== undefined && (
-                <>
-                  <span className="mono n">{name}</span> →{" "}
-                </>
-              )}
-              <span className="sub-platform">{platform.name}</span>
-              {kept.asOf !== undefined && <> · as of {clock(kept.asOf, now)}</>}
-            </p>
-          )}
+          {/* Not connected, what the page shows is as of when the connection went. */}
+          {kept.asOf !== undefined && <p className="facts">As of {clock(kept.asOf, now)}</p>}
         </div>
         <div className="sub-submit">
           <WorkingButton
@@ -257,7 +252,6 @@ export function SubmitRunPage() {
             Submit run <span className="kbd kbd-inv">{shortcutLabel("↵")}</span>
           </WorkingButton>
           <p id={WHY_ID} className="sub-why">
-            {reason.keep !== undefined && <span className="sub-keep">{reason.keep} </span>}
             {reason.why}
           </p>
         </div>
@@ -272,7 +266,7 @@ export function SubmitRunPage() {
             </h2>
             {platform === undefined ? (
               <ShowOnceConnected platform={undefined} kind="Configs">
-                its configs
+                configs
               </ShowOnceConnected>
             ) : listed === undefined || seen === undefined || shown === undefined ? (
               seen?.listError !== undefined ? (
@@ -287,7 +281,7 @@ export function SubmitRunPage() {
                 <Reading>Reading the configs on {inSentence(platform)}…</Reading>
               ) : (
                 <ShowOnceConnected platform={platform} kind="Configs">
-                  its configs
+                  configs
                 </ShowOnceConnected>
               )
             ) : (

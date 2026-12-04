@@ -56,31 +56,22 @@ export const topologyName = (run: number, best: { graph: number; open_state: num
 // ── the facts line ────────────────────────────────────────────────────────────────────────────
 
 /**
- * Runs' facts line, in its parts: "2 running · 1 canceling · 1 queued · 1 held", then
- * how many ended and since when, then the failed and canceled among them,
- * only those that aren't 0 ("5 failed · 1 canceled").
+ * Runs' facts line: how many ended and since when, then the failed and
+ * canceled among them, only those that aren't 0: "14 ended since Sat, Aug 8,
+ * 5 failed, 1 canceled"; `undefined` when none did. "In flight" heads the
+ * runs in flight below, so the line doesn't count them (#624).
  */
-export function factsOf(
-  c: RunCounts,
-  now: number,
-): { live: string; ended: number; since: string | undefined; paren: string } {
-  const live = [`${whole(c.running)} running`];
-  if (c.canceling > 0) live.push(`${whole(c.canceling)} canceling`);
-  if (c.queued > 0) live.push(`${whole(c.queued)} queued`);
-  if (c.held > 0) live.push(`${whole(c.held)} held`);
-  const paren = [
+export function factsOf(c: RunCounts, now: number): string | undefined {
+  if (c.ended === 0) return undefined;
+  const first = c.first_ended_at === null ? NaN : Date.parse(c.first_ended_at);
+  const since = Number.isNaN(first) ? "" : ` since ${weekdayDate(first, now)}`;
+  return [
+    `${whole(c.ended)} ended${since}`,
     c.failed > 0 ? `${whole(c.failed)} failed` : "",
     c.canceled > 0 ? `${whole(c.canceled)} canceled` : "",
   ]
     .filter(Boolean)
-    .join(" · ");
-  const first = c.first_ended_at === null ? NaN : Date.parse(c.first_ended_at);
-  return {
-    live: live.join(" · "),
-    ended: c.ended,
-    since: Number.isNaN(first) ? undefined : weekdayDate(first, now),
-    paren,
-  };
+    .join(", ");
 }
 
 // ── runs in flight ─────────────────────────────────────────────────────────────────────────────
@@ -180,21 +171,21 @@ function whose(ids: number[]): string {
 /** Held reasons in words, by the scheduler's code; a code not here gets the general sentence. */
 const HELD: Record<string, (where: string) => string> = {
   QOSMaxJobsPerUserLimit: () =>
-    "You’re at your cluster job limit, so it waits. It starts on its own when one of your jobs finishes.",
+    "You’re at your cluster job limit. It starts when one of your jobs finishes.",
   AssocMaxJobsLimit: () =>
-    "You’re at your account’s job limit, so it waits. It starts on its own when one of your jobs finishes.",
+    "You’re at your account’s job limit. It starts when one of your jobs finishes.",
   AssocGrpCpuLimit: () =>
-    "Your group is using all the CPUs its account allows, so it waits. It starts on its own as your group’s jobs finish.",
+    "Your group is using all the CPUs its account allows. It starts as your group’s jobs finish.",
   QOSGrpCpuLimit: () =>
-    "Your group is using all the CPUs its QOS allows, so it waits. It starts on its own as your group’s jobs finish.",
+    "Your group is using all the CPUs its QOS allows. It starts as your group’s jobs finish.",
   AssocGrpMemLimit: () =>
-    "Your group is using all the memory its account allows, so it waits. It starts on its own as your group’s jobs finish.",
+    "Your group is using all the memory its account allows. It starts as your group’s jobs finish.",
   QOSGrpMemLimit: () =>
-    "Your group is using all the memory its QOS allows, so it waits. It starts on its own as your group’s jobs finish.",
+    "Your group is using all the memory its QOS allows. It starts as your group’s jobs finish.",
   ReqNodeNotAvail: (where) =>
-    `The nodes it needs on ${where} are down or reserved, as for maintenance. It starts on its own once they’re back.`,
-  PartitionDown: (where) => `${where} isn’t taking jobs now. It starts on its own once it is.`,
-  PartitionInactive: (where) => `${where} isn’t taking jobs now. It starts on its own once it is.`,
+    `The nodes it needs on ${where} are down or reserved, as for maintenance. It starts once they’re back.`,
+  PartitionDown: (where) => `${where} isn’t taking jobs now. It starts once it is.`,
+  PartitionInactive: (where) => `${where} isn’t taking jobs now. It starts once it is.`,
   JobHeldUser: () =>
     "Its jobs are held on the cluster, with scontrol hold. It starts once they’re released.",
   JobHeldAdmin: () =>
@@ -247,8 +238,8 @@ export function waitingOf(r: RunSummary, a: Around, now: number): Waiting {
       return {
         say:
           s === null
-            ? "Held for space: its folders are short of room for its next starts. It carries on by itself once there’s room."
-            : `Held for space: only ${sizeWords(s.free_bytes)} is free in ${a.shownPath?.(s.folder) ?? s.folder}, less than its next starts write. It carries on by itself once about ${sizeWords(s.carries_on_bytes)} is free.`,
+            ? "Held for space: its folders are short of room for its next starts. It carries on once there’s room."
+            : `Held for space: only ${sizeWords(s.free_bytes)} is free in ${a.shownPath?.(s.folder) ?? s.folder}, less than its next starts write. It carries on once about ${sizeWords(s.carries_on_bytes)} is free.`,
         raw: undefined,
         since,
       };
@@ -257,7 +248,7 @@ export function waitingOf(r: RunSummary, a: Around, now: number): Waiting {
     const code = reason.split(",")[0].trim();
     const say =
       HELD[code]?.(where) ??
-      "The cluster is holding it for now, for the reason beside. It starts on its own once that clears.";
+      "The cluster is holding it for now, for the reason beside. It starts once that clears.";
     const holding = a.inFlight.filter((o) => o.id !== r.id && o.progress.starts_running > 0);
     const jobsLine =
       code === "QOSMaxJobsPerUserLimit" && a.jobs !== undefined && holding.length > 0
@@ -294,12 +285,12 @@ export function waitingOf(r: RunSummary, a: Around, now: number): Waiting {
   const on = a.partition ? ` on ${a.partition}` : "";
   const say =
     reason === "Resources"
-      ? `Waiting for free nodes${on}. It starts on its own as they free up.`
+      ? `Waiting for free nodes${on}. It starts as they free up.`
       : reason === "Priority"
-        ? `Waiting for its turn${on}: other jobs are ahead of it. It starts on its own.`
+        ? `Waiting for its turn${on}. Other jobs are ahead of it.`
         : reason === "JobArrayTaskLimit"
-          ? "Waiting for room in its own array. It starts on its own as its running starts end."
-          : `Waiting to begin${on}. It starts on its own.`;
+          ? "Waiting for room in its own array. It starts as its running starts end."
+          : `Waiting to begin${on}.`;
   return { say, raw: reason ?? undefined, since };
 }
 
@@ -454,6 +445,8 @@ export function endedWhy(
 export interface Compared {
   /** "best", "4.6 % higher", or "—". */
   word: string;
+  /** How much higher, "4.6 %", for a run that isn't the best; Home says "4.6 % above best" (#624). */
+  percent?: string;
   /** Compared by Train RMSE: its dataset has no validation points. */
   byTrain: boolean;
   best: boolean;
@@ -494,8 +487,10 @@ export function comparedOf(r: RunSummary, dataset: RunsDataset | undefined): Com
         : `Lowest Val RMSE of any run on ${name}`,
     };
   }
+  const percent = `${percentHigher(mine, best.rmse)} %`;
   return {
-    word: `${percentHigher(mine, best.rmse)} % higher`,
+    word: `${percent} higher`,
+    percent,
     byTrain,
     best: false,
     title: `than ${rmse(best.rmse)}, the best ${which} on ${name}, of #${best.run}`,
@@ -643,14 +638,15 @@ export function awayNotice(
 
 /**
  * What a new revision does to a dataset's runs, after "Saving makes a new
- * revision of herg-wt": ": its 8 runs keep the data they were fit to, and
+ * revision of herg-wt": ". Its 8 runs keep the data they were fit to, and
  * the 4 fit to the current data move under On earlier data". Nothing
- * without runs (#236, LaptopDatasetDetail).
+ * without runs (#236, LaptopDatasetDetail). Change validation points and
+ * the Protocol builder say it the same way (#619).
  */
 export function revisionRunsWords(d: RunsDataset | undefined): string {
   if (d === undefined || d.runs === 0) return "";
   const current = d.runs - d.runs_earlier;
-  const keep = `: its ${plural(d.runs, "run keeps", "runs keep")} the data ${d.runs === 1 ? "it was" : "they were"} fit to`;
+  const keep = `. Its ${plural(d.runs, "run keeps", "runs keep")} the data ${d.runs === 1 ? "it was" : "they were"} fit to`;
   if (current === 0) return keep;
   return `${keep}, and the ${whole(current)} fit to the current data ${current === 1 ? "moves" : "move"} under On earlier data`;
 }
@@ -663,7 +659,7 @@ export function renameRunsWords(d: RunsDataset | undefined): string {
 
 /**
  * Deleting a dataset, after "It can’t be brought back.": " Its 8 runs keep
- * the data they were fit to and show herg-wt as deleted; the 2 still running
+ * the data they were fit to and show herg-wt as deleted. The 2 still running
  * keep going."
  */
 export function deleteRunsWords(
@@ -674,7 +670,7 @@ export function deleteRunsWords(
   if (d === undefined || d.runs === 0) return "";
   const keep = ` Its ${plural(d.runs, "run keeps", "runs keep")} the data ${d.runs === 1 ? "it was" : "they were"} fit to and ${d.runs === 1 ? "shows" : "show"} ${name} as deleted`;
   if (inFlight === 0) return `${keep}.`;
-  return `${keep}; the ${whole(inFlight)} still running ${inFlight === 1 ? "keeps" : "keep"} going.`;
+  return `${keep}. The ${whole(inFlight)} still running ${inFlight === 1 ? "keeps" : "keep"} going.`;
 }
 
 /**

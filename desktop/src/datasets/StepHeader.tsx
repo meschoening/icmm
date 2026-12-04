@@ -1,6 +1,7 @@
 /**
- * A wizard step's head: "Step N of 4", its heading and facts, Discard, Back
- * and its one primary button, the status line under them, and its lede.
+ * A wizard step's head: its heading and facts, Discard, Back and its one
+ * primary button, the status line under them, and its lede. The rail says
+ * which step it is.
  */
 import type { ReactNode } from "react";
 import { useBlocker } from "../ui/blocker";
@@ -10,9 +11,9 @@ import { BesideButton, WorkingButton } from "../ui/WorkingButton";
 import { ReportFromHere } from "../report/ReportFromHere";
 
 export interface StepHeaderProps {
-  step: number;
   title: string;
-  facts: ReactNode;
+  /** The line under the heading, where the step has one. */
+  facts?: ReactNode;
   lede: ReactNode;
   /** The status line: what Next waits for, or what's next. */
   status: ReactNode;
@@ -38,13 +39,12 @@ export function StepHeader(p: StepHeaderProps) {
   return (
     <>
       <section className="step-head">
-        <div className="hdr">
+        <div className={`hdr${p.facts === undefined ? " bare" : ""}`}>
           <div className="hdr-text">
-            <div className="label">Step {p.step} of 4</div>
             <h1 id="step-heading" className="title" tabIndex={-1} {...{ [PAGE_HEADING_ATTR]: "" }}>
               {p.title}
             </h1>
-            <p className="facts">{p.facts}</p>
+            {p.facts !== undefined && <p className="facts">{p.facts}</p>}
           </div>
           <div className="hacts">
             <div className="acts">

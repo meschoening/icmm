@@ -21,6 +21,11 @@
   margin-top: 2px;
   overflow-wrap: anywhere;
 }
+/* A new config has no facts line: its heading keeps the status line's room under it (the `.hacts`
+   gap and the `.astat` line), so Save stays level with it (#622). */
+.cb-head-text.bare {
+  padding-bottom: 28px;
+}
 .cb-head .astat {
   color: var(--ink-2);
 }
@@ -78,17 +83,11 @@
   min-width: 0;
 }
 .cb-section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-.cb-section-head h2 {
   margin: 0;
   font-size: 17px;
   font-weight: 500;
   white-space: nowrap;
 }
-.cb-section-head .hint,
 .cb-page p.hint {
   margin: 0;
   text-wrap: pretty;

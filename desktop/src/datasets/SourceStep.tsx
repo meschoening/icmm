@@ -7,7 +7,6 @@ import { useSystemDialog, grayProps } from "../ui/gray";
 import type { Working } from "../ui/working";
 import { commands } from "../wire/api.gen";
 import type { DatasetSummary, Issue } from "../wire/types.gen";
-import { count, size } from "./format";
 import { failureWords, type ReadFailure } from "./readFailure";
 import type { Book } from "./NewDataset";
 import { unique } from "./sheets";
@@ -34,7 +33,6 @@ function WorkbookIcon({ size: px }: { size: number }) {
 
 export interface SourceStepProps {
   platform: string;
-  step: number;
   discard: () => void;
   saving: Working;
   book: Book | null;
@@ -46,8 +44,6 @@ export interface SourceStepProps {
   name: string;
   /** The file's own name, when it was taken and ICMM proposed another. */
   proposed: string | null;
-  /** The user typed the name. */
-  typed: boolean;
   setName: (name: string) => void;
   datasets: DatasetSummary[] | undefined;
   /** Where the name check is: waiting for a connection, asking, or answered. */
@@ -83,16 +79,12 @@ export function SourceStep(p: SourceStepProps) {
   const bad = p.nameTaken || ruleIssue !== undefined;
 
   let blocked: string | undefined;
-  let status: string;
+  let status = "";
   if (p.reading !== null) [blocked, status] = ["Reading the workbook…", "Reading the workbook…"];
   else if (wb === undefined)
     [blocked, status] = ["Choose a workbook first", "Choose a workbook first"];
   else if (p.nameTaken) [blocked, status] = ["Choose a free name", "Choose a free name"];
   else if (bad) [blocked, status] = ["Fix the name", "Fix the name"];
-  else {
-    blocked = undefined;
-    status = `${count(wb.sheets.length, "sheet")} to check next`;
-  }
 
   const failure = p.failure === null ? null : failureWords(p.failure);
   const dropWords =
@@ -107,19 +99,8 @@ export function SourceStep(p: SourceStepProps) {
   return (
     <>
       <StepHeader
-        step={p.step}
         title="Source"
-        facts={
-          wb !== undefined ? (
-            <>
-              <span className="mono-name">{wb.name}</span> · {count(wb.sheets.length, "sheet")} ·{" "}
-              {size(wb.bytes ?? 0)}
-            </>
-          ) : (
-            "One Excel workbook, one sheet per protocol"
-          )
-        }
-        lede={`Choose the workbook with your summary data: a sheet per protocol, its values in columns under a header row. ICMM reads it on this computer; only the dataset it makes is saved to ${p.platform}.`}
+        lede={`Choose the workbook with your summary data: a sheet per protocol, its values in columns under a header row. ICMM reads it on this computer. Only the dataset it makes is saved to ${p.platform}.`}
         status={status}
         discard={p.discard}
         back={null}
@@ -190,11 +171,7 @@ export function SourceStep(p: SourceStepProps) {
             </div>
           </div>
         )}
-        <span className="hint">
-          {wb !== undefined
-            ? "Drop another workbook on this page to start over from it."
-            : "Up to 50 MB. Sheet and column names suggest each protocol’s template; you’ll check them next."}
-        </span>
+        {wb === undefined && <span className="hint">Up to 50 MB.</span>}
       </section>
       {wb !== undefined && (
         <section className="sec name-sec" aria-labelledby={`${id}-ds`}>
@@ -243,9 +220,7 @@ export function SourceStep(p: SourceStepProps) {
             <span id={`${id}-name-h`} className="hint">
               {p.proposed !== null
                 ? `From the file name; ${p.proposed} is taken, so ICMM added ${p.name.slice(p.proposed.length)}. Letters, digits, ., - and _, up to 64.`
-                : p.typed
-                  ? "Letters, digits, ., - and _, up to 64."
-                  : "From the file name. Letters, digits, ., - and _, up to 64."}
+                : "Letters, digits, ., - and _, up to 64."}
             </span>
           )}
         </section>

@@ -1,12 +1,12 @@
 /**
  * Dataset detail's last section, Change this dataset (#146;
- * LaptopDatasetDetail views page, delete and deleted): New protocol…, which
- * opens the Protocol builder on this dataset, and Delete dataset…, which
- * says it's for good (DS17) and asks in place, naming the dataset, then
- * commits its tombstone
+ * LaptopDatasetDetail views page, delete and deleted): New protocol… and
+ * Delete dataset…, side by side. New protocol… opens the Protocol builder on
+ * this dataset. Delete dataset… asks in place, under New protocol…, naming
+ * the dataset and saying it's for good (DS17), then commits its tombstone
  * (`delete_dataset`, ADR-0009) and goes to Datasets. Its runs keep the data
- * they were fit to; until there are runs, the lines don't mention them. The
- * question counts the configs that name it, which can't submit until they
+ * they were fit to; until there are runs, the question doesn't mention them.
+ * It counts the configs that name the dataset, which can't submit until they
  * name another, and the count lists them on hover or focus (#213, CF11).
  */
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -66,6 +66,8 @@ export function ChangeSection({
   const pending = write.working.pending;
   useEffect(() => onPending?.(pending), [pending, onPending]);
   const add = useBlocker(blocked ?? addBlocked ?? full);
+  // Delete's question takes its button's place, under New protocol….
+  const questioning = asking && blocked === undefined;
   const del = useBlocker(blocked);
 
   const ask = () => {
@@ -107,9 +109,23 @@ export function ChangeSection({
           New protocol…
         </Link>
         {add.bubble}
-        <span className="dd-change-says">Adds a protocol from a template or from scratch.</span>
+        {!questioning && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            ref={deleteButton}
+            {...del.props}
+            onClick={(e) => {
+              del.props.onClick(e);
+              if (blocked === undefined) ask();
+            }}
+          >
+            Delete dataset…
+          </button>
+        )}
+        {del.bubble}
       </div>
-      {asking && blocked === undefined ? (
+      {questioning && (
         <div
           className="dd-ask"
           role="alertdialog"
@@ -161,23 +177,6 @@ export function ChangeSection({
               Delete {name}
             </WorkingButton>
           </div>
-        </div>
-      ) : (
-        <div className="dd-change-row">
-          <button
-            type="button"
-            className="btn btn-sm"
-            ref={deleteButton}
-            {...del.props}
-            onClick={(e) => {
-              del.props.onClick(e);
-              if (blocked === undefined) ask();
-            }}
-          >
-            Delete dataset…
-          </button>
-          {del.bubble}
-          <span className="dd-change-says">Deletes {name} for good.</span>
         </div>
       )}
     </section>

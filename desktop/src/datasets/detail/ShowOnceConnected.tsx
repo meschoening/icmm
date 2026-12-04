@@ -7,11 +7,12 @@ import type { SavedPlatform } from "../../wire/types.gen";
 
 /**
  * What an open Datasets, Configs, run or Results page shows in place of its
- * data while the Active platform isn't connected: "McKelvey HPC keeps its
- * datasets in its Data folder, so they show here once it's connected.", with
- * Connect beside it (#358, RF15). `children` names what it keeps; `one` makes
- * the sentence singular. With no platform, `kind` names what shows once
- * there's one, and there's nothing to connect.
+ * data while the Active platform isn't connected, with Connect beside it
+ * (#358, RF15, #617). Without `subject`, `children` names what the platform
+ * keeps: "McKelvey HPC’s datasets show here once it’s connected." With it,
+ * `children` is the sentence's subject, `one` thing or `many`: "This dataset
+ * shows here once McKelvey HPC is connected." With no platform, `kind` names
+ * what shows once there's one, and there's nothing to connect.
  *
  * Connect has no working state: its progress shows in the connection. From
  * the press it's gray in its own words until the connection's next state
@@ -20,12 +21,12 @@ import type { SavedPlatform } from "../../wire/types.gen";
  */
 export function ShowOnceConnected({
   platform,
-  one = false,
+  subject,
   kind = "Datasets",
   children,
 }: {
   platform: Pick<SavedPlatform, "name"> | undefined;
-  one?: boolean;
+  subject?: "one" | "many";
   kind?: "Datasets" | "Configs" | "Runs" | "Results";
   children: ReactNode;
 }) {
@@ -37,8 +38,16 @@ export function ShowOnceConnected({
   return (
     <div className="ds-offline offline-note">
       <p>
-        {platform.name} keeps {children} in its Data folder, so {one ? "it shows" : "they show"}{" "}
-        here once it’s connected.
+        {subject === undefined ? (
+          <>
+            {platform.name}’s {children} show here once it’s connected.
+          </>
+        ) : (
+          <>
+            {children} {subject === "one" ? "shows" : "show"} here once {platform.name} is
+            connected.
+          </>
+        )}
       </p>
       <Connect />
     </div>

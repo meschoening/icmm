@@ -63,7 +63,6 @@ export function General() {
             <span id={`${id}-theme`} className="general-title">
               Theme
             </span>
-            <span className="general-hint">System follows your OS setting.</span>
           </div>
           <div className="seg" role="group" aria-labelledby={`${id}-theme`}>
             {THEMES.map(([theme, label]) => (
@@ -85,8 +84,7 @@ export function General() {
               Notifications
             </label>
             <span id={`${id}-nd`} className="general-hint">
-              A notification from your computer when a run completes or fails. Send a test to check
-              that they show.
+              When a run completes or fails.
             </span>
           </div>
           <div className="general-controls">
@@ -134,7 +132,7 @@ export function General() {
               Mark still-improving starts
             </label>
             <span id={`${id}-sid`} className="general-hint">
-              Mark starts whose Train RMSE was still falling when their evaluations ran out.
+              Starts whose Train RMSE was still falling when their evaluations ran out.
             </span>
           </div>
           <label className="switch">
@@ -153,10 +151,7 @@ export function General() {
         <div className="general-row hold">
           <div className="general-text">
             <span className="general-title">Diagnostic logs</span>
-            <span className="general-hint">
-              App and agent logs from the last seven days. A report holds the newest, with your
-              versions.
-            </span>
+            <span className="general-hint">App and agent logs from the last seven days.</span>
             {logs !== undefined && logs !== "" && <span className="mono general-path">{logs}</span>}
           </div>
           {/* Report a problem… first: hiding it while its panel is open moves nothing (#497). */}

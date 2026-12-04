@@ -63,16 +63,15 @@ export function earlierTip(d: RunDataset, current: number | undefined): string {
 }
 
 /**
- * What "4.6 % higher" is above, on hover (#398, HF14): "4.6 % above
+ * What "4.6 % above best" is above, on hover (#398, HF14): "4.6 % above
  * herg-wt’s best, #211’s 0.0393 Val RMSE."; `undefined` for a run that isn't
  * compared or is its dataset's best.
  */
 export function higherTip(r: RunSummary, dataset: RunsDataset | undefined): string | undefined {
   const c = comparedOf(r, dataset);
   const best = c.byTrain ? dataset?.best_train : dataset?.best_val;
-  if (c.best || c.word === "—" || best == null) return undefined;
-  const percent = c.word.replace(/ higher$/, "");
-  return `${percent} above ${r.dataset.name ?? "its dataset"}’s best, #${best.run}’s ${rmse(best.rmse)} ${c.byTrain ? "Train RMSE" : "Val RMSE"}.`;
+  if (c.percent === undefined || best == null) return undefined;
+  return `${c.percent} above ${r.dataset.name ?? "its dataset"}’s best, #${best.run}’s ${rmse(best.rmse)} ${c.byTrain ? "Train RMSE" : "Val RMSE"}.`;
 }
 
 /** A drifting protocol as the card names it: its RMSE drawn here, and as stored. */

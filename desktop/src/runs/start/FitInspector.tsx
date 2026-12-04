@@ -203,9 +203,7 @@ export function FitInspector({
           />
         </div>
         <div className="sp-inspcol">
-          <span className="sp-insplabel">
-            Simulated response and voltage protocol · shared time axis
-          </span>
+          <span className="sp-insplabel">Simulated response and voltage protocol</span>
           {simulated === undefined ? (
             <p className="sp-reading">Drawing its sweeps on this computer…</p>
           ) : (

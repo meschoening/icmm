@@ -4,12 +4,12 @@
  * dataset · states · topologies · starts; and beside the list, the config
  * the row or `?id=` chose (the newest by default), with every setting
  * (`ConfigDetail`). Each row shows its newest run's status, and the facts
- * count the configs with a run running or held.
+ * line counts the configs alone (#621).
  *
  * With none, the page says so with New config; with no dataset on the
  * platform, New config says it needs one, and the box points to Datasets.
  * The change feed's `configs`, and `datasets`, read the list again. Not
- * connected, the page keeps its head and says when the configs show;
+ * connected, the page has no facts line and says when the configs show;
  * reconnecting keeps what it showed.
  */
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
@@ -100,9 +100,7 @@ export function ConfigsPage() {
             <p className="facts">Couldn’t read the configs</p>
           ) : shows === "reading" ? (
             <ReadingFacts>Reading the configs on {inSentence(platform)}…</ReadingFacts>
-          ) : (
-            <p className="facts">Not connected to {inSentence(platform)}</p>
-          )}
+          ) : null}
         </div>
         <div className="cf-new">
           <Link
@@ -133,13 +131,9 @@ export function ConfigsPage() {
         <ShowOnceConnected
           platform={platform}
           kind="Configs"
-          one={id !== undefined && seen !== undefined}
+          subject={id !== undefined && seen !== undefined ? "one" : undefined}
         >
-          {id !== undefined && seen !== undefined ? (
-            <span className="mono">{seen}</span>
-          ) : (
-            "its configs"
-          )}
+          {id !== undefined && seen !== undefined ? <span className="mono">{seen}</span> : "configs"}
         </ShowOnceConnected>
       ) : shows === "list" ? (
         empty ? (
@@ -172,23 +166,12 @@ export function ConfigsPage() {
   );
 }
 
-/** "5 configs · 3 datasets", or "None on McKelvey HPC yet". */
+/** "5 configs": each row shows its dataset and its run's state (#621), or "None on McKelvey HPC yet". */
 function ListFacts({ configs, platform }: { configs: ConfigSummary[]; platform: Platform }) {
   if (configs.length === 0) return <p className="facts">None on {inSentence(platform)} yet</p>;
-  const datasets = new Set(configs.map((x) => x.dataset.id)).size;
   return (
     <p className="facts">
-      <span className="mono n">{configs.length}</span> {configs.length === 1 ? "config" : "configs"}{" "}
-      · <span className="mono n">{datasets}</span> {datasets === 1 ? "dataset" : "datasets"}
-      {(["running", "held"] as const).map((state) => {
-        const n = configs.filter((x) => x.latest_run?.state === state).length;
-        return n === 0 ? null : (
-          <span key={state}>
-            {" "}
-            · <span className="mono n">{n}</span> with a {state} run
-          </span>
-        );
-      })}
+      <span className="mono n">{configs.length}</span> {configs.length === 1 ? "config" : "configs"}
     </p>
   );
 }

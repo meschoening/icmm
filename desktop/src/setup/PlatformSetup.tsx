@@ -67,7 +67,7 @@ export interface PlatformSetupProps {
   onSaved: () => void;
   /** Another computer saved first: the card shows theirs. */
   onConflict: () => void;
-  /** Settings sets up a platform added there: "Save settings", and changed there later. */
+  /** Settings sets up a platform added there: its button says "Save settings". */
   inSettings?: boolean;
   /** Settings tracks initial setup alongside its other forms. */
   tracking?: SetupTracking;
@@ -127,38 +127,16 @@ export function PlatformSetup({
           Set up {inSentence(platform)}
         </h4>
         {local ? (
-          <p>
-            Runs start here as local processes, and {data} isn’t set up yet.{" "}
-            {inSettings ? "You can change these here later." : "Settings can change these later."}
-          </p>
+          <p>Runs start here as local processes.</p>
         ) : found === "slurm" ? (
+          // One line, so the hints #117 added still leave Save above the fold.
           <p>
-            {inSettings ? (
-              <>
-                ICMM found SLURM here, and {data} isn’t set up yet. Every computer that connects
-                shares these, and you can change them here later.
-              </>
-            ) : (
-              // One line, so the hints #117 added still leave Save above the fold.
-              <>
-                ICMM found SLURM here. Every computer that connects to {data} shares these settings.
-              </>
-            )}
+            ICMM found SLURM here. Every computer that connects to {data} shares these settings.
           </p>
         ) : found === "local" ? (
           <p>
-            {inSettings ? (
-              <>
-                ICMM found no SLURM on {platform.name}, so starts run there as processes, and {data}{" "}
-                isn’t set up yet. Every computer that connects shares these, and you can change them
-                here later.
-              </>
-            ) : (
-              <>
-                ICMM found no SLURM on {platform.name}, so starts run there as processes. Every
-                computer that connects to {data} shares these settings.
-              </>
-            )}
+            ICMM found no SLURM on {platform.name}, so starts run there as processes. Every computer
+            that connects to {data} shares these settings.
           </p>
         ) : null}
       </div>
@@ -928,8 +906,7 @@ export function SetupForm({
               {issue("excluded")}
               {wasLine("excluded")}
               <span className="hint" id={`${idp}-excluded-hint`}>
-                Your starts never run on these nodes: name one that keeps failing them. Separate
-                them with commas, such as{" "}
+                Your starts never run on these nodes. Separate them with commas, such as{" "}
                 <span className="mono">int36-1802, amd128-[2201-2204]</span>.
               </span>
             </div>
@@ -947,7 +924,7 @@ export function SetupForm({
                 {wasLine("coordinator")}
                 <span className="hint" id={`${idp}-coordinator-hint`}>
                   Each run has a small job that sends out its starts and collects their results. It
-                  renews itself automatically.
+                  renews itself.
                 </span>
               </div>
               <div className="field">
@@ -984,7 +961,7 @@ export function SetupForm({
               </label>
               <span className="hint check-hint" id={`${idp}-container-hint`}>
                 Only if your cluster’s admins ask for one, or its compute nodes can’t run ICMM’s
-                engine. Off, starts run on ICMM’s engine.
+                engine.
               </span>
               {wasLine("container")}
             </div>

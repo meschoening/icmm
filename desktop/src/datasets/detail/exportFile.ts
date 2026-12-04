@@ -8,7 +8,6 @@ export interface Shown {
   id: string;
   revision: number;
   name: string;
-  protocols: number;
 }
 
 export type Outcome =

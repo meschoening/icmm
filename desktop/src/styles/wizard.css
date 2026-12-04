@@ -144,6 +144,10 @@ button.rail-step:hover .rail-title {
   align-items: flex-end;
   gap: 24px;
 }
+/* Without a facts line, the heading sits level with the buttons, not under them. */
+.hdr.bare {
+  align-items: flex-start;
+}
 .hdr-text {
   flex-grow: 1;
   display: flex;
@@ -178,6 +182,10 @@ button.rail-step:hover .rail-title {
   align-items: center;
   gap: 8px;
   text-align: right;
+}
+/* A step's status line keeps its line while it says nothing, so its buttons stay level with the heading. */
+.step-head .astat {
+  min-height: 22px;
 }
 .astat.ink {
   color: var(--ink);

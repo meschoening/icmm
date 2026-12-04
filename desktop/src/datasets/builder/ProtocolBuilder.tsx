@@ -84,6 +84,7 @@ import {
 } from "./model";
 import { StepRow } from "./StepRow";
 import { ReportFromHere } from "../../report/ReportFromHere";
+import { CRUMB } from "../../ui/crumbs";
 
 /** The builder on a saved dataset (#146): what the wizard's builder doesn't have. */
 export interface SavedContext {
@@ -336,24 +337,27 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
     <div className="builder">
       <section className="b-head">
         <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/datasets" className="link">
+          <Link to="/datasets" className="link" activeOptions={CRUMB}>
             Datasets
           </Link>
           <span aria-hidden="true">/</span>
           {sv === undefined ? (
             <span className="mono">{p.dataset}</span>
           ) : (
-            <Link to="/datasets/$id" params={{ id: sv.datasetId }} className="link mono">
+            <Link
+              to="/datasets/$id"
+              params={{ id: sv.datasetId }}
+              className="link mono"
+              activeOptions={CRUMB}
+            >
               {p.dataset}
             </Link>
           )}
           <span aria-hidden="true">/</span>
-          {sv?.editing != null ? (
+          {sv?.editing != null && (
             <span className="mono" aria-current="page">
               {sv.editing}
             </span>
-          ) : (
-            <span aria-current="page">New protocol</span>
           )}
         </nav>
         <div className="hdr">
@@ -441,8 +445,8 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
             Start from
           </h2>
           <span className="hint">
-            Presets of the steps below. A protocol keeps its template while only voltages and
-            durations change, and is Custom when its steps match none.
+            A protocol keeps its template while only voltages and durations change, and is Custom
+            when its steps match none.
           </span>
         </div>
         <div className="tpls">
@@ -497,7 +501,7 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
                 Steps
               </h2>
               <span className="hint">
-                Run in order after the hold. Sweep exactly one voltage or duration; measure exactly
+                Run in order after the hold. Sweep exactly one voltage or duration. Measure exactly
                 one step.
               </span>
             </div>
@@ -734,7 +738,7 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
           <section aria-labelledby={fid("wave")} className="b-wave">
             <div className="b-wave-head">
               <h2 id={fid("wave")} className="label">
-                Voltage command · every sweep, true time axis
+                Voltage command
               </h2>
               <div className="lgs" aria-hidden="true">
                 <span className="lg">
@@ -845,7 +849,7 @@ function Sweeps({
     return (
       <span className="hint">
         {swept === null || !mapped
-          ? "One sweep — nothing is swept"
+          ? "One sweep · nothing is swept"
           : "One sweep until a column is mapped to x"}
       </span>
     );

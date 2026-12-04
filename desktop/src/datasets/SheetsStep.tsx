@@ -38,7 +38,6 @@ const TEMPLATE_OPTIONS = Object.entries(TEMPLATE_LABELS) as [TemplateName, strin
 
 export interface SheetsStepProps {
   platform: string;
-  step: number;
   discard: () => void;
   saving: Working;
   book: Book;
@@ -67,7 +66,7 @@ export function SheetsStep(p: SheetsStepProps) {
   let blocked: string | undefined;
   let status: React.ReactNode;
   if (needs.length > 0) {
-    blocked = `${needs.length} ${needs.length === 1 ? "sheet needs" : "sheets need"} ${what} — ${needs[0].sheet}`;
+    blocked = `${needs.length} ${needs.length === 1 ? "sheet needs" : "sheets need"} ${what} · ${needs[0].sheet}`;
     status = (
       <a
         href={`#sheet-${needs[0].sheet}`}
@@ -84,7 +83,7 @@ export function SheetsStep(p: SheetsStepProps) {
     // A sheet's bad or empty name holds Next, as a missing template does (#561 D4).
     const [sheet] = nameIssues.keys();
     const n = nameIssues.size;
-    blocked = `${n} ${n === 1 ? "sheet needs" : "sheets need"} a valid name — ${sheet}`;
+    blocked = `${n} ${n === 1 ? "sheet needs" : "sheets need"} a valid name · ${sheet}`;
     status = (
       <a
         href={`#sheet-${sheet}`}
@@ -108,7 +107,6 @@ export function SheetsStep(p: SheetsStepProps) {
   return (
     <>
       <StepHeader
-        step={p.step}
         title="Sheets"
         facts={
           <>
@@ -137,7 +135,7 @@ export function SheetsStep(p: SheetsStepProps) {
             )}
           </>
         }
-        lede="Each sheet you use becomes a protocol. Check its template and the ranges we read, units included. A protocol's name labels it on charts and in results: up to 32 letters, digits, - and _."
+        lede="Each sheet you use becomes a protocol. Check its template and the ranges ICMM read, units included. A protocol’s name is up to 32 letters, digits, - and _."
         status={status}
         tone={needs.length > 0 || nameIssues.size > 0 ? "ink" : "plain"}
         discard={p.discard}
@@ -150,7 +148,7 @@ export function SheetsStep(p: SheetsStepProps) {
         <div className="sheets-head" aria-hidden="true">
           <span className="th">Use</span>
           <span className="th">Preview</span>
-          <span className="th">Sheet · what we read</span>
+          <span className="th">Sheet · what ICMM read</span>
           <span className="th">Template · protocol name</span>
         </div>
         {reads.map((read, i) => (
@@ -233,12 +231,13 @@ function SheetRow({
     from !== null && to !== null ? directionOf(from, to) : choice.rise ? "rise" : "decay";
   const named = template === null ? "" : templateName(template, direction);
 
-  let reason: string;
+  // A plain match says nothing: the select on the row names the template.
+  let reason: string | null;
   if (none) reason = "No template matches these columns";
   else if (custom) reason = "Set to Custom by you";
   else if (choice.mapped)
     reason = `Matched ${named}: mapped ${mapping(read, template!, choice.roles)}`;
-  else if (read.matched && read.template === template) reason = `Matched ${named}`;
+  else if (read.matched && read.template === template) reason = null;
   else {
     // A template chosen by hand takes columns by name: say which, where they aren't its own.
     const renamed = ROLES[template!].some((spec) => {
@@ -343,7 +342,7 @@ function SheetRow({
             </span>
           )}
         </div>
-        {!read.skipped && <span className="sr-reason">{reason}</span>}
+        {!read.skipped && reason !== null && <span className="sr-reason">{reason}</span>}
         {!read.skipped && line !== null && <span className="sr-line">{line}</span>}
       </div>
       <div className="sr-template dim">
@@ -355,7 +354,7 @@ function SheetRow({
           disabled={!used}
           onChange={(e) => onTemplate(e.target.value)}
         >
-          <option value="none">No template — choose…</option>
+          <option value="none">Choose a template…</option>
           {TEMPLATE_OPTIONS.map(([value, label]) => (
             <option key={value} value={value}>
               {value !== "decay_time" ? label : value === template ? named : DECAY_OR_RISE}
@@ -448,7 +447,7 @@ function SheetRow({
             >
               <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" strokeWidth="1.4" />
             </svg>
-            {open ? "Hide parsed values" : `Show parsed values · ${count(read.rows, "row")}`}
+            {open ? "Hide parsed values" : "Show parsed values"}
           </button>
         </div>
       )}

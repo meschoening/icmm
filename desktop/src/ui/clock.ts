@@ -91,8 +91,3 @@ export function clock(at: number, now: number): string {
 /** `clock`, its date and time each kept on one line in a sentence: "Sat, Aug\u00a015, 11:10\u00a0PM". */
 export const clockInSentence = (at: number, now: number): string =>
   clock(at, now).replace(/(?<!,) /g, "\u00a0");
-
-/** Home's date line: "Wed, Aug 12 · 10:44 AM". */
-export function dateLine(now: Date): string {
-  return `${day(now)} · ${time(now)}`;
-}

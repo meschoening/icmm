@@ -418,7 +418,7 @@ export function FitSection({
 // ── Metrics ───────────────────────────────────────────────────────────────────────────────────
 
 /** A fitting topology's wall time, on hover (#373). */
-const LIVE_TIP = "Still fitting: this changes until its last start finishes.";
+const LIVE_TIP = "Still fitting. This changes until its last start finishes.";
 
 export function Metrics({
   candidates,
@@ -429,7 +429,7 @@ export function Metrics({
   candidates: readonly Candidate[];
   groups: readonly DataGroup[];
   rows: readonly MetricRow[];
-  foot: { low: string; improving: string | undefined; dash: string | undefined };
+  foot: { low: string | undefined; improving: string | undefined; dash: string | undefined };
 }) {
   const span = groups.length > 1;
   // Columns sized to their content from the left, the spare width after the last (#358's rule).
@@ -503,20 +503,22 @@ export function Metrics({
           </div>
         ))}
       </div>
-      <p className="cmp-mfoot">
-        <span className="k">
-          <span className="ldot on" aria-hidden="true" />
-          {foot.low}
-        </span>
-        {foot.improving !== undefined && (
-          <>
-            {" "}
-            <ImprovingMark className="impa" />
-            {foot.improving}
-          </>
-        )}
-        {foot.dash !== undefined && <> {foot.dash}</>}
-      </p>
+      {foot.low !== undefined && (
+        <p className="cmp-mfoot">
+          <span className="k">
+            <span className="ldot on" aria-hidden="true" />
+            {foot.low}
+          </span>
+          {foot.improving !== undefined && (
+            <>
+              {" "}
+              <ImprovingMark className="impa" />
+              {foot.improving}
+            </>
+          )}
+          {foot.dash !== undefined && <> {foot.dash}</>}
+        </p>
+      )}
     </section>
   );
 }
@@ -548,8 +550,8 @@ export function Spread({ candidates, one }: { candidates: readonly Candidate[]; 
       <h2 className="label">Parameter spread across the top 10</h2>
       <p className="cmp-asub">
         {one
-          ? "One box for their topology: each parameter’s SD across its top 10 starts by Train RMSE, as a share of its bound range."
-          : "One box per candidate: each parameter’s SD across its topology’s top 10 starts by Train RMSE, as a share of its bound range."}
+          ? "One box for their topology, showing each parameter’s SD across its top 10 starts by Train RMSE, as a share of its bound range."
+          : "One box per candidate, showing each parameter’s SD across its topology’s top 10 starts by Train RMSE, as a share of its bound range."}
       </p>
       <div className="cmp-spread">
         {(one ? candidates.slice(0, 1) : candidates).map((c, i) => {

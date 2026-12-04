@@ -14,10 +14,8 @@ import {
   platformLines,
   searchLines,
   topologyId,
-  type CapLine,
   type Earlier,
   earlierWords,
-  factLine,
   type NotePart,
   type StageView,
   type StateBox,
@@ -238,20 +236,6 @@ export function StillImproving({
   );
 }
 
-function Cap({ cap }: { cap: CapLine }) {
-  return (
-    <span className="rd-cap">
-      {cap.before}
-      {cap.link && (
-        <Link to="/settings" hash="platforms" className="link">
-          Platform settings
-        </Link>
-      )}
-      {cap.after}
-    </span>
-  );
-}
-
 /** What's sent out now: the topology fitting, the next, and how many wait behind it. */
 export interface LiveCards {
   run: number;
@@ -290,8 +274,7 @@ export function RunBox({
           <span className="mono">{box.big}</span>
           <span>{box.bigOf}</span>
         </div>
-        {box.cap !== undefined && <Cap cap={box.cap} />}
-        {box.keep !== undefined && <span className="rd-keep">{box.keep}</span>}
+        {box.cap !== undefined && <span className="rd-cap">{box.cap}</span>}
       </div>
       {box.live ? (
         cards === undefined ? (
@@ -446,9 +429,7 @@ function Cards({ c }: { c: LiveCards }) {
               {whole(c.waiting)} <span className="rd-card-more-w">more waiting</span>
             </span>
             <span className="rd-card-quiet">
-              {c.slurm
-                ? factLine("not sent yet", "sent one at a time")
-                : factLine("not started yet", "started one at a time")}
+              {c.slurm ? "sent one at a time" : "started one at a time"}
             </span>
           </div>
         </>

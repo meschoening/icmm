@@ -44,8 +44,6 @@ const WORD: Partial<Record<RunState, string>> = {
   held: "held",
 };
 
-const protocols = (n: number) => `${n} ${n === 1 ? "protocol" : "protocols"}`;
-
 /**
  * Each dataset's row, latest run first, then those with no runs as the
  * Datasets list orders them. `inFlight` are the runs in flight, which name
@@ -96,7 +94,7 @@ function rowOf(
       id: d.id,
       name: d.name,
       byTrain: false,
-      sub: `No runs yet · ${protocols(d.protocols.length)}`,
+      sub: "No runs yet",
       to: { kind: "dataset", id: d.id },
     };
   }

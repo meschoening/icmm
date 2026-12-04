@@ -192,10 +192,11 @@ const counted = ["none", "one", "two", "three"];
 /**
  * "3 starts on herg-wt · 1 of their topologies still fitting", "3 starts on
  * herg-wt and herg-wt-interp", "3 starts on herg-wt, one on its earlier
- * data", "2 starts of #214/T12.3 on herg-wt · their topology still fitting".
+ * data", "2 starts of #214/T12.3 on herg-wt · their topology still fitting"; nothing for
+ * none, since the box below says so.
  */
 export function factsOf(candidates: readonly Candidate[]): string {
-  if (candidates.length === 0) return "Nothing in the selection yet";
+  if (candidates.length === 0) return "";
   const groups = dataOf(candidates);
   const count = candidates.length;
   const starts = `${n(count)} start${count === 1 ? "" : "s"}`;
@@ -420,7 +421,7 @@ export function fitFoot(candidates: readonly Candidate[]): { says: string; low: 
     without.length === 0
       ? "Val RMSE per protocol."
       : without.length === groups.length
-        ? `Train RMSE per protocol: ${and(without)} ${has(without.length)} no validation points.`
+        ? `Train RMSE per protocol, since ${and(without)} ${has(without.length)} no validation points.`
         : `Val RMSE per protocol; Train RMSE for ${and(without)}, which ${has(without.length)} no validation points.`;
   return {
     says,
@@ -599,26 +600,32 @@ export function metricsOf(
   return rows;
 }
 
-/** Under Metrics: the mark, Still improving's rule while it's on, and what "—" means. */
+/**
+ * Under Metrics: the mark, Still improving's rule while it's on, and what "—" means. The mark
+ * goes when it's all the line would say and Fit by protocol's key already says it (#630).
+ */
 export function metricsFoot(
   candidates: readonly Candidate[],
   marking: boolean,
-): { low: string; improving: string | undefined; dash: string | undefined } {
+): { low: string | undefined; improving: string | undefined; dash: string | undefined } {
   const span = dataOf(candidates).length > 1;
   const budgets = [...new Set(candidates.map((c) => c.budget))];
   const tenth =
     budgets.length === 1 && budgets[0] !== undefined
       ? `its last ${n(Math.round(budgets[0] / 10))} evaluations`
       : "the last 10 % of its evaluations";
-  return {
-    low: span ? "marks the lowest among starts on the same data." : "marks the lowest.",
-    improving: marking
-      ? `Still improving: its Train RMSE fell more than 1 % over ${tenth}.`
-      : undefined,
-    dash: candidates.some((c) => ranksByVal(c.data) && c.val === null)
-      ? "“—”: a validation sweep failed, so it has no Val RMSE."
-      : undefined,
-  };
+  const improving = marking
+    ? `Still improving: its Train RMSE fell more than 1 % over ${tenth}.`
+    : undefined;
+  const dash = candidates.some((c) => ranksByVal(c.data) && c.val === null)
+    ? "“—”: a validation sweep failed, so it has no Val RMSE."
+    : undefined;
+  const low = span
+    ? "marks the lowest among starts on the same data."
+    : improving !== undefined || dash !== undefined
+      ? "marks the lowest."
+      : undefined;
+  return { low, improving, dash };
 }
 
 // ── Drift and revisions that can't be read ────────────────────────────────────────────────────

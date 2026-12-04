@@ -125,7 +125,7 @@ export function fitFrom(sent: number, run: Pick<RunSummary, "first_running_at">)
   return Number.isNaN(began) ? sent : Math.max(sent, began);
 }
 
-/** What follows the status word: " · SLURM array 4482163 · 16 running (run cap) · sent 9:04 AM · …". */
+/** What follows the status word: " · SLURM array 4482163 · 16 running, the run’s cap · sent 9:04 AM · …". */
 export function statusParts(stage: Stage, t: Topology, a: StatusContext): Part[] {
   const parts: Part[] = [];
   const say = (text: string, cls?: Part["cls"]) => parts.push(cls ? { t: text, cls } : { t: text });
@@ -160,7 +160,7 @@ export function statusParts(stage: Stage, t: Topology, a: StatusContext): Part[]
         arrays();
         say(" · ");
         say(whole(t.starts_running), "n");
-        say(a.cap !== undefined && t.starts_running >= a.cap ? " running (run cap)" : " running");
+        say(a.cap !== undefined && t.starts_running >= a.cap ? " running, the run’s cap" : " running");
       } else {
         say(` · on ${where} · `);
         say(whole(t.starts_running), "n");
@@ -819,7 +819,10 @@ export function causesOf(starts: StartSummary[]): FailedStarts[] {
 
 // ── before a start has finished ───────────────────────────────────────────────────────────────
 
-/** What the dot chart and Best starts say with no start finished; `table` is none for a failed topology. */
+/**
+ * What the dot chart and Best starts say with no start finished: `distMeta` is empty unless the
+ * topology failed, and `table` is none for a failed topology.
+ */
 export function emptyWords(
   stage: Stage,
   starts: number,
@@ -837,8 +840,8 @@ export function emptyWords(
   }
   return {
     dist: "No start has finished yet.",
-    distMeta: "Each finished start’s final train RMSE shows here as a dot.",
-    table: "None has finished yet. Finished starts list here, lowest train RMSE first.",
+    distMeta: "",
+    table: "None has finished yet.",
   };
 }
 

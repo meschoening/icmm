@@ -1,6 +1,7 @@
 /**
  * A config's runs on Configs (LaptopConfigs' Runs from this config, #236):
- * its newest few, each with its state beside its number, how far it has got and its ETA, and
+ * its newest few, each with its state beside its number, how far it has got and its ETA (the
+ * date alone, as on Home, #613), and
  * its best RMSE, saying val or train (RF23), underlined while it runs, with a
  * hover that says why (#373); All runs opens Runs on its name.
  * A run follows its config's id, so a config renamed keeps its runs.
@@ -91,7 +92,7 @@ function Row({ run: r, eta, now }: { run: RunSummary; eta: number | undefined; n
           )}
           {e !== undefined && (
             <span>
-              ETA {e.day === "Today" ? e.time : `${e.day}, ${e.time}`} · {e.left}
+              ETA {e.day === "Today" ? e.time : `${e.day}, ${e.time}`}
             </span>
           )}
         </span>

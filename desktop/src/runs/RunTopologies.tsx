@@ -130,14 +130,14 @@ export function TopologyGrid({
                 <span className="mono">{grid.shade.lo}</span>
               </span>
             ) : (
-              <>
-                <span className="rd-shade-scale">
-                  <span className="mono">{grid.shade.lo}</span>
-                  <span className="rd-shade-bar" aria-hidden="true" />
-                  <span className="mono">{grid.shade.hi}</span>
+              <span className="rd-shade-scale">
+                <span className="mono">{grid.shade.lo}</span>
+                <span className="rd-shade-bar" aria-hidden="true" />
+                {/* The key's note follows its top value as text, one space each side of the dot. */}
+                <span>
+                  <span className="mono">{grid.shade.hi}</span> · stronger color = lower
                 </span>
-                <span>(stronger color = lower)</span>
-              </>
+              </span>
             )}
           </div>
         )}
@@ -732,7 +732,7 @@ export function RankedTopologies({
         <div className="rd-foot">
           {rankedCount > TOP && (
             <Link to="/results" search={{ dataset: r.dataset.id, run: r.id }} className="link">
-              All {whole(rankedCount)} ranked topologies in Results →
+              All {whole(rankedCount)} ranked topologies in Results
             </Link>
           )}
           <span className="rd-footnote">

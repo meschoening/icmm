@@ -27,7 +27,7 @@ function yWords(
   rise: boolean,
   window: string,
 ): [string, string] {
-  if (measure === null) return ["— (measure one step)", ""];
+  if (measure === null) return ["Measure one step", ""];
   if (measure.kind === "time_to_peak") return ["Time to peak", "ms"];
   if (measure.kind === "decay_time") {
     const what = `${rise ? "Rise" : "Decay"} time, ${window} of peak`;
@@ -100,7 +100,7 @@ export function DataCard({
 }) {
   const x: [string, string] =
     swept === null
-      ? ["— (sweep one quantity)", ""]
+      ? ["Sweep one quantity", ""]
       : [
           `Step ${swept.step + 1} ${swept.kind} · one row per sweep`,
           swept.kind === "voltage" ? "mV" : "ms",
@@ -204,9 +204,7 @@ export function DataCard({
             </div>
           </div>
         )}
-        {read === null ? (
-          <span className="hint">Choose… reads a sheet from any workbook.</span>
-        ) : (
+        {read !== null && (
           <>
             <div className="b-roles">
               {roles.map(({ role, optional }) => {

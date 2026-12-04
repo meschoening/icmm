@@ -861,7 +861,6 @@ export function stagesOf(r: Run, a: StageAround): StageView[] {
     });
   } else {
     const so = latest && live;
-    const failedOut = latest && end !== undefined && p.starts_finished === 0 && p.starts_failed > 0;
     S.push({
       node: so ? liveNode() : "done",
       line: so ? "dash" : "solid",
@@ -870,9 +869,8 @@ export function stagesOf(r: Run, a: StageAround): StageView[] {
       detail: join(
         waitedFor(r, a, firstLeg.began),
         `${elapsedWords(firstFit)}${so ? " so far" : ""}`,
-        failedOut
-          ? `${whole(p.starts_failed)} failed, none finished`
-          : finishedOf(firstLeg.finished),
+        // The latest stretch's count is the facts line's (#625).
+        latest ? "" : finishedOf(firstLeg.finished),
         resumedTimes,
       ),
     });
@@ -928,7 +926,7 @@ export function stagesOf(r: Run, a: StageAround): StageView[] {
       detail: join(
         "fitting again",
         `${elapsedWords(fit(leg))}${so ? " so far" : ""}`,
-        finishedOf(leg.finished),
+        last ? "" : finishedOf(leg.finished),
       ),
     });
   });
@@ -1032,18 +1030,12 @@ export function improvingNote(
 
 // ── the box under the stages ──────────────────────────────────────────────────────────────────
 
-/** The cap line under the box's number: words, the Platform settings link, words. */
-export interface CapLine {
-  before: string;
-  link: boolean;
-  after: string;
-}
-
 export interface StateBox {
   label: string;
   big: string;
   bigOf: string;
-  cap: CapLine | undefined;
+  /** The line under the box's number: whose jobs or slots are in use, or since when. */
+  cap: string | undefined;
   /** What's on the cluster now: the fitting topology's card and those after it. */
   live: boolean;
   glyph?: string;
@@ -1054,12 +1046,7 @@ export interface StateBox {
   hint?: string;
   /** Its coordinating job log says why it stopped: Open its log opens it (#289). */
   log?: boolean;
-  /** The last line of its left column while the run goes on: it needs no ICMM (#324, SR02). */
-  keep?: string;
 }
-
-/** That a run in flight goes on without the app, under the box's number (#322). */
-const KEEPS_GOING = "Keeps going if you close ICMM.";
 
 /** A topology named `#214/T12.3`, with a count of its starts. */
 export interface Named {
@@ -1168,35 +1155,29 @@ function slotsInUse(r: Run, a: BoxAround): { big: string; bigOf: string } {
   };
 }
 
-/** The cap line of the box: the cap and CPUs from Platform settings, then whose jobs or slots. */
-function capLineOf(r: Run, a: BoxAround, holders: boolean): CapLine | undefined {
-  const job = a.job;
-  if (job === undefined) return undefined;
-  const cpus = plural(job.cpus_per_start, "CPU", "CPUs");
+/**
+ * The line under the box's number: whose jobs or slots are in use, and as of
+ * when. The cap and CPUs are the Platform block's, so it doesn't say them (#625).
+ */
+function capLineOf(r: Run, a: BoxAround, holders: boolean): string | undefined {
   const { mine, others } = slotsOf(r, a);
   const theirs = others.reduce((n, o) => n + o.progress.starts_running, 0);
-  // The time doesn't break from its AM or PM where the line wraps.
-  const asOf =
-    a.asOf === undefined ? "" : ` · as of ${clock(a.asOf, a.now).replace(/ (?=[AP]M$)/, "\u00a0")}`;
+  const facts: string[] = [];
   if (!a.slurm) {
     // The box's number says how many slots are this run's; this line names the others' (#500).
-    const holding = whose(others.map((o) => o.id));
-    const fact =
+    if (theirs > 0) {
+      const holding = whose(others.map((o) => o.id));
       // One is "1 is #2's", never "all 1 are" (#572 C1).
-      mine === 0 && theirs === job.max_running_starts && theirs > 1
-        ? `all ${whole(theirs)} are ${holding}`
-        : `${whole(theirs)} ${theirs === 1 ? "is" : "are"} ${holding}`;
-    // It breaks after the dot, never inside "2 are #41's".
-    const who = theirs === 0 ? "" : `\u00a0· ${factLine(fact)}`;
-    return {
-      before: `Up to ${whole(job.max_running_starts)} at once, shared by all runs ${onPlatform(a.platform)}, ${cpus} each, from `,
-      link: true,
-      after: `${who}${asOf}`,
-    };
-  }
-  let jobs = "";
-  if (a.jobs !== undefined) {
-    jobs =
+      facts.push(
+        factLine(
+          mine === 0 && theirs === a.job?.max_running_starts && theirs > 1
+            ? `all ${whole(theirs)} are ${holding}`
+            : `${whole(theirs)} ${theirs === 1 ? "is" : "are"} ${holding}`,
+        ),
+      );
+    }
+  } else if (a.jobs !== undefined) {
+    let jobs =
       a.limit == null
         ? `${whole(a.jobs)} of your cluster jobs running`
         : `${whole(a.jobs)} of your ${whole(a.limit)} cluster jobs in use`;
@@ -1206,12 +1187,12 @@ function capLineOf(r: Run, a: BoxAround, holders: boolean): CapLine | undefined 
       jobs +=
         a.jobs === 1 ? `, ${ids}` : theirs >= a.jobs ? `, all ${ids}` : `, ${whole(theirs)} of them ${ids}`;
     }
+    facts.push(jobs);
   }
-  return {
-    before: `Up to ${whole(job.max_running_starts)} at once, ${cpus} each, from `,
-    link: true,
-    after: `${jobs === "" ? "" : ` · ${jobs}`}${asOf}`,
-  };
+  // The time doesn't break from its AM or PM where the line wraps.
+  if (a.asOf !== undefined) facts.push(`as of ${clock(a.asOf, a.now).replace(/ (?=[AP]M$)/, "\u00a0")}`);
+  // It breaks after a dot, never before one.
+  return facts.length === 0 ? undefined : facts.join("\u00a0· ");
 }
 
 /**
@@ -1233,7 +1214,6 @@ export function boxOf(r: Run, a: BoxAround): StateBox | undefined {
       ...number,
       cap: capLineOf(r, a, true),
       live: true,
-      keep: KEEPS_GOING,
     };
   }
   if (phase === "waiting") {
@@ -1248,12 +1228,11 @@ export function boxOf(r: Run, a: BoxAround): StateBox | undefined {
       what: w?.say,
       raw: w?.raw,
       since: w?.raw === undefined ? undefined : w.since,
-      keep: KEEPS_GOING,
     };
   }
   const since = (iso: string | null | undefined) => {
     const t = at(iso);
-    return Number.isNaN(t) ? "" : `since ${clock(t, a.now)}`;
+    return Number.isNaN(t) ? undefined : `since ${clock(t, a.now)}`;
   };
   if (phase === "canceling") {
     const what = cancelingWhat(r, a);
@@ -1261,7 +1240,7 @@ export function boxOf(r: Run, a: BoxAround): StateBox | undefined {
       label: "Canceling",
       big: whole(p.starts_running),
       bigOf: p.starts_running === 1 ? "start stopping" : "starts stopping",
-      cap: { before: since(r.canceling), link: false, after: "" },
+      cap: since(r.canceling),
       live: false,
       glyph: "g g-busy",
       what,
@@ -1297,12 +1276,11 @@ export function boxOf(r: Run, a: BoxAround): StateBox | undefined {
       label: "Resuming",
       big: whole(unfinishedOf(r)),
       bigOf: unfinishedOf(r) === 1 ? "start to fit" : "starts to fit",
-      cap: { before: since(r.resuming?.since), link: false, after: "" },
+      cap: since(r.resuming?.since),
       live: false,
       glyph: "g g-busy",
       what: `${begins}${first}`,
       ...(hint === "" ? {} : { hint }),
-      keep: KEEPS_GOING,
     };
   }
   if (phase === "completed") return undefined;
@@ -1612,7 +1590,7 @@ export function gridOf(r: Run, sent: TopologySummary[], rankOf: Map<string, numb
       fitting: `${name} · fitting · ${finished}`,
       unfinished: `${name} · unfinished · ${finished}`,
       next: `${name} · next · sent when ${fitting === undefined ? "the one fitting" : topologyName(r.id, fitting)}’s queue empties`,
-      waiting: `${name} · waiting · not sent yet`,
+      waiting: `${name} · waiting`,
       "not-fitted": `${name} · not fitted`,
     };
     return {
@@ -1658,7 +1636,7 @@ export function gridOf(r: Run, sent: TopologySummary[], rankOf: Map<string, numb
   if (n("waiting")) {
     legend.push({
       kind: "waiting",
-      t: `${whole(n("waiting"))} waiting · not sent yet`,
+      t: `${whole(n("waiting"))} waiting`,
     });
   }
   if (n("not-fitted")) {
@@ -1731,7 +1709,7 @@ export function topologyBarOf(r: Run): StateBar {
     ended
       ? ["unfinished", p.topologies_fitting, "unfinished"]
       : ["fitting", p.topologies_fitting, "fitting"],
-    ended ? ["not-fitted", waiting, "not fitted"] : ["waiting", waiting, "waiting · not sent yet"],
+    ended ? ["not-fitted", waiting, "not fitted"] : ["waiting", waiting, "waiting"],
   ];
   const held = parts.filter(([, n]) => n > 0);
   const legend = held.map(([kind, n, words]) => ({
@@ -1760,14 +1738,14 @@ export function failedTopologyWords(
   return said ? `${head}: ${said}` : head;
 }
 
-/** The table’s line beside its heading: "38 ranked (1 in progress) · top 8 by Val RMSE" (#370). */
+/** The table’s line beside its heading: "38 ranked, 1 in progress · top 8 by Val RMSE" (#370). */
 export function rankedSub(r: Run, ranked: number, provisional: number, shown: number): string {
   if (ranked === 0) return "";
   const by = r.validation ? "Val RMSE" : "Train RMSE";
   const going = !stopped(phaseOf(r));
-  const paren =
-    provisional > 0 ? ` (${whole(provisional)} ${going ? "in progress" : "unfinished"})` : "";
-  return `${whole(ranked)} ranked${paren} · ${ranked > shown ? `top ${whole(shown)} by ${by}` : `by ${by}`}`;
+  const still =
+    provisional > 0 ? `, ${whole(provisional)} ${going ? "in progress" : "unfinished"}` : "";
+  return `${whole(ranked)} ranked${still} · ${ranked > shown ? `top ${whole(shown)} by ${by}` : `by ${by}`}`;
 }
 
 // ── the spread plot ───────────────────────────────────────────────────────────────────────────
@@ -1827,7 +1805,7 @@ export function spreadOf(
   const name = topologyName(r.id, read[0]);
   return {
     title: `Param spread against ${word}`,
-    sub: `${which}, one dot each: its median`,
+    sub: `${which}, one dot each at its median`,
     aria: `Median param spread against ${word} for ${which}${first === undefined ? "" : `; the best, ${name}, at ${first.median.toFixed(2)}`}.`,
     // A tick is a whole number of 800ths: 12.5 ten-thousandths each, rounded half up.
     ticks: [0, 1, 2, 3, 4].map((k) => ({
@@ -2041,7 +2019,8 @@ export function wideChartOf(r: Run, stretches: RunStretches, a: ChartAround): Ch
 
 /**
  * The chart's line beside its heading, once it draws: how long it fit (so far,
- * after a Resume), or since when it fits, and its pace (#324, SR04).
+ * after a Resume), and its pace (#324, SR04); while it fits with no pace yet,
+ * since when it fits, as the timeline says (#625).
  */
 function captionOf(r: Run, a: ChartAround): string {
   const end = endOf(r);
@@ -2049,10 +2028,10 @@ function captionOf(r: Run, a: ChartAround): string {
   const fit = fittingSeconds(r, a.now);
   if (end !== undefined) return `fit ${elapsedWords(fit ?? 0)}${pace}`;
   if (r.stops.length > 0 && fit !== undefined) return `fit ${elapsedWords(fit)} so far${pace}`;
+  if (a.pace !== undefined) return `≈ ${paceWords(a.pace)} per topology`;
   const since = clock(at(r.first_running_at ?? r.first_array_at), a.now);
   // Its ETA's source, named once (#542): its topologies' pace says itself; its starts' is named.
-  const source = a.pace === undefined && a.eta?.from === "starts" ? STARTS_PACE : "";
-  return `fitting since ${since}${a.pace === undefined ? source : pace}`;
+  return `fitting since ${since}${a.eta?.from === "starts" ? STARTS_PACE : ""}`;
 }
 
 /** The caption's words for an ETA from the run's running starts (#542). */

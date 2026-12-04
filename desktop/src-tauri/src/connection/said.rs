@@ -61,14 +61,12 @@ impl Said {
 
 /// The start of a next step for a failure on the way to the platform.
 pub const ONLINE: &str = "Check that this computer is online";
-/// ICMM's own problem: a next step starts with it.
-pub const ICMM: &str = "That’s a problem in ICMM, not something you did.";
 /// How ICMM's problems end: Report a problem… beside it saves a report (#126).
 pub const REPORT: &str = "report it";
 
 /// ICMM's own problem, which a retry may get past.
 pub fn icmm_retry_once() -> String {
-    format!("{ICMM} Retry once; if it fails again, {REPORT}.")
+    format!("Retry once; if it fails again, {REPORT}.")
 }
 
 /// A wait that ran out where the platform may be busy: the cluster, or this
@@ -122,10 +120,7 @@ pub fn no_bundle(e: BundleError, needs: &str) -> Said {
     match e {
         BundleError::Missing(found) => Said::new(
             format!("This copy of ICMM is missing the engine {needs} needs."),
-            format!(
-                "That’s a problem in ICMM, not something you did, so retrying won’t help. \
-                 Reinstall ICMM; if that doesn’t help, {REPORT}."
-            ),
+            format!("Retrying won’t help. Reinstall ICMM; if that doesn’t help, {REPORT}."),
         )
         .details(found)
         .fix(ConnectFix::Report)

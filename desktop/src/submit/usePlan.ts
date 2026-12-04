@@ -1,5 +1,5 @@
 /**
- * What Submit run's tiles, Platform aside and stages are made of (#235): the
+ * What Submit run's tiles and Platform aside are made of (#235): the
  * reads under them, and the plan (`plan.ts`) they put together. The reads of
  * the platform's own (its settings, its finished starts' timings, the config's
  * dataset) go in `Seen` and are kept once the connection goes away; the rest
@@ -33,9 +33,7 @@ import {
   etasOf,
   needsHostTiming,
   outputView,
-  pointsOf,
   slurmOf,
-  stagesOf,
   tilesOf,
   timeGap,
   timeView,
@@ -45,7 +43,6 @@ import {
   type BeginsFrom,
   type HostTiming,
   type SettingsGap,
-  type Stage,
   type Tile,
   type TimeView,
 } from "./plan";
@@ -119,8 +116,6 @@ export interface Plan {
   etaPending: ReadonlySet<number>;
   /** Reads the user's SLURM jobs again, and when that last failed the same way (#452). */
   jobsRetry: JobsRetry;
-  /** What happens after a submit, once the config and the settings are read. */
-  stages: Stage[] | undefined;
 }
 
 /**
@@ -211,7 +206,6 @@ function useBegins(a: {
 }): {
   begins: Begins;
   etaPending: ReadonlySet<number>;
-  partition: string | null;
   jobsRetry: JobsRetry;
 } {
   const { platform, live, job, gap, now } = a;
@@ -302,15 +296,7 @@ function useBegins(a: {
       kind: "forecast",
       forecast:
         slurm && jobs !== undefined && jobs !== null
-          ? slurmForecast({
-              jobs,
-              limit,
-              cap,
-              partition,
-              inFlight,
-              etas,
-              space,
-            })
+          ? slurmForecast({ jobs, limit, partition, inFlight, etas, space })
           : localForecast({ platform, cap, inFlight, etas, space }),
     };
   }
@@ -324,7 +310,6 @@ function useBegins(a: {
             cpus: job?.cpus_per_start ?? 1,
           })
         : NONE_PENDING,
-    partition,
     jobsRetry: { retry: jobsRead.retry, again: jobsRead.again },
   };
 }
@@ -399,7 +384,7 @@ export function usePlan(a: {
     platform,
   });
 
-  const { begins, etaPending, partition, jobsRetry } = useBegins({
+  const { begins, etaPending, jobsRetry } = useBegins({
     platform,
     live,
     job,
@@ -431,10 +416,9 @@ export function usePlan(a: {
       begins,
       etaPending,
       jobsRetry,
-      stages: undefined,
     };
   }
-  const { search, topology } = ready.config;
+  const { search } = ready.config;
   const time =
     job === undefined
       ? timeGap(gap ?? "loading")
@@ -447,21 +431,6 @@ export function usePlan(a: {
           limitMin: job.type === "slurm" ? job.time_limit_per_start_min : null,
           timing: timingOf({ timings, numStates, cpus, slurm, host, live }),
         });
-  const stages =
-    job === undefined
-      ? undefined
-      : stagesOf({
-          platform,
-          slurm,
-          partition,
-          cap: job.max_running_starts,
-          which: topology.which,
-          states: topology.num_states,
-          all: seen?.counts?.counts?.topologies,
-          work,
-          dataset: ready.dataset.name ?? ready.dataset.id,
-          points: pointsOf(seen?.summary),
-        });
   return {
     slurm,
     settings: gap ?? "read",
@@ -471,6 +440,5 @@ export function usePlan(a: {
     begins,
     etaPending,
     jobsRetry,
-    stages,
   };
 }

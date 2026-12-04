@@ -1,15 +1,15 @@
 /**
  * Home. Until the platform's first run it's First launch's four steps
  * (LaptopFirstRun); a computer that hasn't seen the first run reads first
- * (`home/firstRun.ts`). After it, connected (LaptopMain, #388): the date
- * line, the summary line in Runs' counts, New dataset and New run, then
- * Live; it reads with a line while it reads, and a failed read says so with
- * Try again.
+ * (`home/firstRun.ts`). After it, connected (LaptopMain, #388): the
+ * heading, what ended since yesterday (no line when nothing did), New
+ * dataset and New run, then Live; it reads with a line while it reads, and a
+ * failed read says so with Try again.
  *
  * When the Active platform isn't connected, connecting or couldn't connect,
- * Home shows its card, with Connect as the page's primary button, and points
- * to Settings for the others (LaptopHomeOffline). The runs on a platform keep
- * going without the app, and the facts line says so. Edit swaps the card for
+ * Home shows its card, with Connect as the page's primary button
+ * (LaptopHomeOffline). The runs on a platform keep going without ICMM, and
+ * the facts line says so. Edit swaps the card for
  * Settings' own form (#117), which says Save, as Settings does, since it
  * isn't connected. A session that was connected keeps Home's reads below the
  * card, as of when the connection went (`kept`), and reconnecting keeps them
@@ -36,21 +36,11 @@ import { LocalFormCard } from "../settings/LocalFormCard";
 import { PlatformCard } from "../settings/PlatformCard";
 import { SshFormCard } from "../settings/SshFormCard";
 import { useConnection } from "../shell/connection";
-import { clock, dateLine } from "../ui/clock";
+import { clock } from "../ui/clock";
 import { ReadingFacts } from "../ui/HeadFacts";
 import { PageHeading } from "../ui/PageHeading";
 import type { SavedPlatform } from "../wire/types.gen";
 import { ReportFromHere } from "../report/ReportFromHere";
-
-/** "Wed, Aug 12 · 10:44 AM", kept to the minute. */
-function Today() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 15_000);
-    return () => clearInterval(timer);
-  }, []);
-  return <div className="label">{dateLine(now)}</div>;
-}
 
 export function HomePage() {
   return useFirstLaunch() ? <FirstLaunch /> : <AfterFirstRun />;
@@ -142,13 +132,7 @@ function AfterFirstRun() {
   const summary =
     home.reads === undefined || active === undefined
       ? undefined
-      : summaryOf({
-          counts: home.reads.overview.counts,
-          runs: home.reads.runs,
-          platform: active,
-          slurm: home.slurm,
-          now: home.now,
-        });
+      : summaryOf({ runs: home.reads.runs, now: home.now });
   const asOf = home.asOf === undefined ? "" : clock(home.asOf, home.now);
   const idle = home.reads !== undefined && home.reads.runs.every((r) => r.ended_at !== null);
 
@@ -183,7 +167,6 @@ function AfterFirstRun() {
         <PlatformCard
           platform={platform}
           connection={offline}
-          launch={list.data?.launch === platform.id}
           primary
           onEdit={() => setEditing(true)}
           onConnect={() => void run(() => commands.connect(platform.id))}
@@ -192,22 +175,16 @@ function AfterFirstRun() {
           onUseThisComputer={(id) => void run(() => commands.connect(id))}
         />
       )}
-      <p className="hint">
-        Your other compute platforms are in{" "}
-        <Link to="/settings" hash="platforms" className="link">
-          Settings
-        </Link>
-        .
-      </p>
     </section>
   );
   const reads = active !== undefined && (live || keptView.kept);
   const body =
     reads && ready ? (
       <div className={keptView.stale ? "home-body stale" : "home-body"}>
-        {keptView.kept && summary !== undefined && (
+        {keptView.kept && (
           <p className="home-asof">
-            As of {asOf}, when the connection went · {summary}
+            As of {asOf}, when the connection dropped
+            {summary !== undefined && <> · {summary}</>}
           </p>
         )}
         {/* Live, Best of ended runs and Ended in one grid; with nothing in flight, Ended
@@ -238,15 +215,19 @@ function AfterFirstRun() {
     <div className="page">
       <div className="home-headrow">
         <div className="page-head home">
-          <Today />
           <PageHeading>Home</PageHeading>
           {shown ? (
             <p className="facts">{homeFacts(offline)}</p>
-          ) : !reads ? null : ready && summary !== undefined ? (
-            <p className="facts">
-              {summary}
-              {home.asOf !== undefined && <> · as of {asOf}</>}
-            </p>
+          ) : !reads ? null : ready ? (
+            // What ended since yesterday, and while stale as of when; neither, no line (#613).
+            summary !== undefined ? (
+              <p className="facts">
+                {summary}
+                {home.asOf !== undefined && <> · as of {asOf}</>}
+              </p>
+            ) : home.asOf !== undefined ? (
+              <p className="facts">As of {asOf}</p>
+            ) : null
           ) : readFailure !== undefined ? (
             <p className="facts">Couldn’t read your runs and datasets</p>
           ) : (

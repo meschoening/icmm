@@ -191,11 +191,7 @@ export function SshFormCard({
         <h3 id={`${idp}-h`} tabIndex={-1}>
           {title}
         </h3>
-        {adding ? (
-          <p className="hint">Any cluster or workstation you can reach over SSH.</p>
-        ) : connection !== undefined ? (
-          <FormStatus connection={connection} kind="ssh" />
-        ) : null}
+        {!adding && connection !== undefined && <FormStatus connection={connection} kind="ssh" />}
       </div>
       <form
         className="platform-form"
@@ -367,9 +363,9 @@ export function SshFormCard({
               {live
                 ? "ICMM forgets how to reach it from this computer, and disconnects first. "
                 : "ICMM forgets how to reach it from this computer. "}
-              Nothing on {platform.name} is deleted: its datasets, configs and runs stay in{" "}
+              Nothing on {platform.name} is deleted. Its datasets, configs and runs stay in{" "}
               <span className="mono">{platform.data_folder}</span>
-              {live ? ", and runs in progress keep going." : "."}
+              {live ? ", and runs in flight keep going." : "."}
               {launch && " ICMM won’t connect when it opens until you choose another platform."}
             </span>
           </div>

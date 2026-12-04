@@ -152,6 +152,7 @@ import type {
   Topology,
   WireError,
 } from "../wire/types.gen";
+import { CRUMB } from "../ui/crumbs";
 
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
@@ -332,8 +333,8 @@ export function StartPage() {
   if (platform === undefined || (!canAsk(c) && shown === undefined)) {
     return (
       <Frame title={title} start={params.start} run={undefined}>
-        <ShowOnceConnected platform={platform} kind="Runs" one>
-          this start
+        <ShowOnceConnected platform={platform} kind="Runs" subject="one">
+          This start
         </ShowOnceConnected>
       </Frame>
     );
@@ -368,36 +369,32 @@ export function StartPage() {
   );
 }
 
-/** The crumb: "Runs / #214 herg-wt-11state / #214/T12.3 / start 71"; the run's once it's read. */
-function Crumbs({
-  title,
-  start,
-  run,
-}: {
-  title: string;
-  start: string;
-  run: Pick<Run, "id" | "config"> | undefined;
-}) {
+/** The crumb: "Runs / #214 herg-wt-11state / #214/T12.3 /"; the run's once it's read. */
+function Crumbs({ title, run }: { title: string; run: Pick<Run, "id" | "config"> | undefined }) {
   const [id, topology] = title.slice(1).split("/");
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/runs" className="link">
+      <Link to="/runs" className="link" activeOptions={CRUMB}>
         Runs
       </Link>
       <span aria-hidden="true">/</span>
       {run !== undefined && (
         <>
-          <Link to="/runs/$id" params={{ id }} className="link">
+          <Link to="/runs/$id" params={{ id }} className="link" activeOptions={CRUMB}>
             <span className="mono">#{run.id}</span> {run.config.name}
           </Link>
           <span aria-hidden="true">/</span>
         </>
       )}
-      <Link to="/runs/$id/$topology" params={{ id, topology }} className="link mono">
+      <Link
+        to="/runs/$id/$topology"
+        params={{ id, topology }}
+        className="link mono"
+        activeOptions={CRUMB}
+      >
         {title}
       </Link>
       <span aria-hidden="true">/</span>
-      <span aria-current="page">start {start}</span>
     </nav>
   );
 }
@@ -430,7 +427,7 @@ function Frame({
   return (
     <div className="page sp-page">
       <section className="sp-head">
-        <Crumbs title={title} start={start} run={run} />
+        <Crumbs title={title} run={run} />
         <Title title={title} start={start} />
         <div className="sp-wait">{children}</div>
       </section>
@@ -622,7 +619,7 @@ function Shown({
   return (
     <div className={asOf === undefined ? "page sp-page" : "page sp-page stale"}>
       <section className="sp-head">
-        <Crumbs title={title} start={String(n)} run={run} />
+        <Crumbs title={title} run={run} />
         <div className="sp-headtext">
           <p className="st sp-status">
             <span
@@ -631,7 +628,9 @@ function Shown({
             />
             <span className={look.red ? "sp-word sp-red" : "sp-word"}>{look.word}</span>
             <span className="sp-line">
-              <Said parts={statusParts(phase, c, isBest ? title : undefined)} />
+              <Said
+                parts={statusParts(phase, c, { bestOf: isBest ? title : undefined, card: true })}
+              />
             </span>
           </p>
           <div className="sp-titlerow">
@@ -721,7 +720,7 @@ function Shown({
               />
             </div>
           </div>
-          <Facts run={run} edges={reads.graph?.edges.length} />
+          <Facts run={run} />
         </div>
         {fromHere.panel}
         <dl className="sp-tiles">
@@ -876,8 +875,12 @@ function Arrow() {
   );
 }
 
-/** "herg-wt · 11 states · 46 parameters · CMA-ES, population 50 · seed 2849105537 · random start points". */
-function Facts({ run, edges }: { run: Run; edges: number | undefined }) {
+/**
+ * "herg-wt · CMA-ES, population 50 · seed 2849105537 · random start points".
+ * It doesn't count states and parameters: the Parameters heading and a
+ * finished start's Topology card do (#627).
+ */
+function Facts({ run }: { run: Run }) {
   const search = run.settings?.search;
   return (
     <p className="facts">
@@ -886,13 +889,6 @@ function Facts({ run, edges }: { run: Run; edges: number | undefined }) {
         <>
           {" "}
           · <span className="qual-e">{run.dataset.deleted ? "deleted" : "earlier data"}</span>
-        </>
-      )}{" "}
-      · <span className="n">{run.num_states}</span> states
-      {edges !== undefined && (
-        <>
-          {" "}
-          · <span className="n">{2 * run.num_states + 2 * edges + 2}</span> parameters
         </>
       )}
       {search !== undefined && (
@@ -1431,7 +1427,7 @@ function DriftNotice({
       </svg>
       <div className="sp-dsay">
         <p>
-          Drawn by this computer’s engine{drawn === undefined ? "" : `, ICMM ${drawn}`}: its errors
+          Drawn by this computer’s engine{drawn === undefined ? "" : `, ICMM ${drawn}`}. Its errors
           for <ProtocolNames names={drift.protocols} /> differ from the stored ones
           {scored === undefined ? "" : `, which ICMM ${scored} scored`}. The tiles, the cards and
           the rank use the stored ones.

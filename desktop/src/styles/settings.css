@@ -192,31 +192,6 @@
   gap: 4px;
   min-width: 0;
 }
-.platform-name {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-/* The launch platform's tag beside its name. */
-.lmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: 6px;
-  background: var(--ground);
-  border: 1px solid var(--line);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--ink-2);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.lmark svg {
-  flex-shrink: 0;
-}
 .platform-where {
   font-size: 13px;
   color: var(--ink-3);
@@ -234,17 +209,6 @@
   display: flex;
   gap: 8px;
   flex-shrink: 0;
-}
-/* The actions, with "Its runs keep going." under Disconnect and Stop reconnecting */
-.platform-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.platform-side .hint {
-  margin: 0;
 }
 
 /* A card's form */

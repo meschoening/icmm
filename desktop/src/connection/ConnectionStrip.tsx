@@ -640,8 +640,8 @@ function AskForKey({ ask, onCancel, onAddKey, onUseKey }: { ask: KeyAskView } & 
               {ask.offer.title} <span className="hint">· recommended</span>
             </h5>
             <p className="hint">
-              {ask.host} doesn’t take passwords, so ICMM can’t add the key itself. It made one here:
-              add this line to <span className="mono">~/.ssh/authorized_keys</span> there, or email
+              {ask.host} doesn’t take passwords, so ICMM can’t add the key itself. It made one here.
+              Add this line to <span className="mono">~/.ssh/authorized_keys</span> there, or email
               it to your cluster’s admins. It’s the public half of the key, so it’s safe to share.
               Then retry.
             </p>

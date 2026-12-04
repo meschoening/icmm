@@ -345,9 +345,6 @@ function Settings({
           </Kv>
         </Group>
       </div>
-      <p className="hint sub-foot">
-        To change any of these, edit the config, then choose Save and submit…
-      </p>
     </>
   );
 }

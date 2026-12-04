@@ -2,7 +2,7 @@ import type { WebviewReport } from "./webviewProbe";
 
 const UPDATE: Record<string, string> = {
   macos: "Update macOS to 13.3 or later.",
-  windows: "Update the Microsoft Edge WebView2 Runtime; Windows Update installs it.",
+  windows: "Update the Microsoft Edge WebView2 Runtime. Windows Update installs it.",
   linux: "Update the libwebkit2gtk-4.1-0 package to 2.50 or later.",
 };
 

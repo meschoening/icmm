@@ -73,9 +73,9 @@ export function ReportPanel({
           {fromPage ? "Report a problem on ICMM’s issue page" : "Report this on ICMM’s issue page"}
         </Heading>
         <p>
-          ICMM opens a new issue on GitHub with the report filled in. There, signed in to GitHub,{" "}
-          {fromPage ? "say what went wrong" : "read it over"}. The page is public, and nothing is
-          posted until you submit it.
+          ICMM opens a new issue on GitHub with the report filled in.{" "}
+          {fromPage ? "Say what went wrong there." : "Read it over there."} The page is public, and
+          nothing is posted until you submit it.
         </p>
         <dl className="kv">
           {failure !== undefined && (
@@ -108,7 +108,7 @@ export function ReportPanel({
             {/* No-break spaces, so the line breaks only after the dot. */}
             {preview !== undefined &&
               `\u00a0· ${preview.log_lines.toLocaleString("en-US")}\u00a0${preview.log_lines === 1 ? "line" : "lines"}`}
-            . Paste it into the issue if you like.
+            .
           </dd>
           <dt>Left out</dt>
           <dd>

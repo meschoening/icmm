@@ -457,15 +457,6 @@ a.topo-sq:focus-visible {
   align-items: center;
   gap: 6px;
 }
-.topo-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: color-mix(in oklab, var(--ink) 40%, var(--bg));
-}
-.topo-dot.near {
-  background: var(--cobalt);
-}
 .topo-buckets {
   margin: 8px 0 0 40px;
   display: grid;

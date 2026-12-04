@@ -398,18 +398,10 @@ select.input.fd-ph {
 .pfoot {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: flex-end;
   padding: 9px 16px;
   border-top: 1px solid var(--line);
   background: var(--bg);
   font-size: 13px;
   color: var(--ink-3);
-}
-.pkeys {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.pgap {
-  flex-grow: 1;
 }

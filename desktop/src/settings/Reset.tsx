@@ -92,7 +92,7 @@ export function Reset({ platforms, guard }: ResetProps) {
     connection.status === "connecting" ||
     connection.status === "reconnecting";
   const then =
-    "opens at First launch, as if just installed. Add a platform again and ICMM finds its data as you left it.";
+    "opens at First launch. Add a platform again and ICMM finds its data as you left it.";
   const lead = live ? `ICMM disconnects from ${connection.platform}, then ${then}` : `ICMM ${then}`;
 
   return (
@@ -164,7 +164,7 @@ export function Reset({ platforms, guard }: ResetProps) {
               </h4>
               <ul aria-labelledby={`${id}-k`}>
                 <li>Each platform’s Data folder: its datasets, configs, runs and engine</li>
-                <li>Runs in progress, which keep going</li>
+                <li>Runs in flight, which keep going</li>
                 <li>
                   {hasKey ? "Your own SSH keys" : "Your SSH keys"} and known hosts in{" "}
                   <span className="mono">~/.ssh</span>

@@ -330,7 +330,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 /** How little a run writes, under the Output folder (#117's U13; the lab's 0.35 GB per 12,000 starts). */
 export const OUTPUT_SIZE =
-  "Each start’s results and logs, about 30 KB a start: 10,000 starts take about 300 MB.";
+  "Each start’s results and logs. 10,000 starts take about 300 MB.";
 
 /** The size, said in a refused folder's sentence in place of the hint under it. */
 export const REFUSED_SIZE = "A run writes only about 30 KB a start.";
@@ -632,7 +632,7 @@ export function failureBox(
     case "internal":
       return {
         what: `ICMM’s engine hit an error while ${doing(task, p)}.`,
-        next: `That’s a problem in ICMM, not something you did. ${again}; if it fails again, report it.`,
+        next: `${again}; if it fails again, report it.`,
         raw: `internal error · log ${String(e.data?.log_ref ?? "")}`,
         logRef: String(e.data?.log_ref ?? ""),
         report: true,

@@ -463,6 +463,12 @@ export function CommandPalette({
             ),
           };
   }
+  // The footer counts what a query matched; with nothing matching, the body says so (#631).
+  const count =
+    typed && (matches > 0 || reading || failed)
+      ? `${matches.toLocaleString("en-US")} ${matches === 1 ? "match" : "matches"}${reading ? " so far" : ""}` +
+        (failed ? ` · ${unread.join(" and ")} not read` : "")
+      : undefined;
 
   const where = platform === undefined ? "the platform" : inSentence(platform);
 
@@ -574,7 +580,7 @@ export function CommandPalette({
             aria-autocomplete="list"
             aria-controls={`${id}-list`}
             aria-activedescendant={chosen >= 0 ? optionId(chosen) : undefined}
-            placeholder="Jump to a run, result, dataset or config — or type a command"
+            placeholder="Jump to a run, result, dataset or config, or type a command"
             spellCheck={false}
             autoComplete="off"
             value={query}
@@ -590,8 +596,8 @@ export function CommandPalette({
             {strip.glyph !== undefined && <span className={strip.glyph} aria-hidden="true" />}
             <span>
               {strip.lead === undefined
-                ? `As of ${clock(asOf, now)}, when the connection went`
-                : `${strip.lead} · as of ${clock(asOf, now)}, when the connection went`}
+                ? `As of ${clock(asOf, now)}, when the connection dropped`
+                : `${strip.lead} · as of ${clock(asOf, now)}, when the connection dropped`}
             </span>
           </div>
         )}
@@ -655,27 +661,11 @@ export function CommandPalette({
             )}
           </div>
         </div>
-        <div className="pfoot">
-          <span className="pkeys">
-            <span className="kbd">↑</span>
-            <span className="kbd">↓</span>navigate
-          </span>
-          <span className="pkeys">
-            <span className="kbd">↵</span>open
-          </span>
-          <span className="pkeys">
-            <span className="kbd">esc</span>close
-          </span>
-          <span className="pgap" />
-          {typed && (
-            <span>
-              {matches === 0 && !reading && !failed
-                ? "No matches"
-                : `${matches.toLocaleString("en-US")} ${matches === 1 ? "match" : "matches"}${reading ? " so far" : ""}` +
-                  (failed ? ` · ${unread.join(" and ")} not read` : "")}
-            </span>
-          )}
-        </div>
+        {count !== undefined && (
+          <div className="pfoot">
+            <span>{count}</span>
+          </div>
+        )}
       </div>
     </div>,
     document.body,

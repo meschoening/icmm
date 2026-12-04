@@ -169,13 +169,11 @@ const described = (...ids: (string | false | undefined)[]) =>
 function Section({
   n,
   title,
-  hint,
   grid = "",
   children,
 }: {
   n: string;
   title: string;
-  hint: string;
   /** A class its grid adds to `.cb-grid`'s three columns. */
   grid?: string;
   children: React.ReactNode;
@@ -187,10 +185,9 @@ function Section({
         {n}
       </span>
       <div className="cb-section-body">
-        <div className="cb-section-head">
-          <h2 id={id}>{title}</h2>
-          <p className="hint">{hint}</p>
-        </div>
+        <h2 id={id} className="cb-section-head">
+          {title}
+        </h2>
         <div className={`cb-grid${grid === "" ? "" : ` ${grid}`}`}>{children}</div>
       </div>
     </section>
@@ -221,12 +218,7 @@ export function NameData({ nameRef, ...p }: NameDataProps) {
   const chosen = p.datasets?.find((d) => d.id === p.draft.dataset);
   const dsIssues = p.issues.get("dataset");
   return (
-    <Section
-      n="01"
-      title="Name & data"
-      hint="What this config is called, and which measurements it fits."
-      grid="cb-name-data"
-    >
+    <Section n="01" title="Name & data" grid="cb-name-data">
       <div className="cb-field cb-span2">
         <div className="cb-label-row">
           <label className="flabel" htmlFor={`${id}-name`}>
@@ -278,7 +270,7 @@ export function NameData({ nameRef, ...p }: NameDataProps) {
         {!nameBad && (
           <p id={`${id}-name-h`} className="hint">
             Letters, digits, <span className="mono">.</span>, <span className="mono">-</span> and{" "}
-            <span className="mono">_</span>. Runs from this config show its name.
+            <span className="mono">_</span>.
           </p>
         )}
       </div>
@@ -470,7 +462,7 @@ export function Topology(p: TopologyProps) {
   const finder = useRef<HTMLButtonElement>(null);
   const idNotes = [...(ids?.filter((i) => i.severity === "note") ?? []), ...p.heldNotes];
   return (
-    <Section n="02" title="Topology" hint="How many kinetic states, and which topologies to fit.">
+    <Section n="02" title="Topology">
       <div className="cb-field">
         <label className="flabel" htmlFor={`${id}-states`}>
           Number of states
@@ -881,21 +873,12 @@ export function Optimization(p: OptimizationProps) {
   const log = /^\d[\d,]*$/.test(draft.log.trim()) ? Number(draft.log.replace(/,/g, "")) : null;
   const voltage = voltageWords(numberOf(draft.sigmoidMin), numberOf(draft.sigmoidMax));
   return (
-    <Section
-      n="03"
-      title="Optimization"
-      hint="How hard CMA-ES, the fitting method, searches each topology."
-    >
+    <Section n="03" title="Optimization">
       <NumberField
         p={p}
         field="starts"
         label="Starts per topology"
-        hint={
-          <>
-            About 100 is typical; more starts raise the odds of finding the best fit. Each
-            topology’s <span className="ink-2">Near best</span> shows how many came within 1%.
-          </>
-        }
+        hint="About 100 is typical. More starts raise the odds of finding the best fit."
       />
       <NumberField
         p={p}
@@ -974,9 +957,8 @@ export function Optimization(p: OptimizationProps) {
                 className="cb-indent"
                 hint={
                   <>
-                    Spreads start points evenly across the bounds instead of drawing each at
-                    random. Helps with few starts; with many, random points already cover the
-                    bounds.
+                    Spreads start points evenly across the bounds instead of drawing each at random.
+                    Helps with few starts. With many, random points already cover the bounds.
                   </>
                 }
               />

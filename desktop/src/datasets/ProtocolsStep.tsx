@@ -148,7 +148,6 @@ const numberOr = (field: Field | null, fallback: number | "swept"): number | "sw
 
 export interface ProtocolsStepProps {
   platform: string;
-  step: number;
   discard: () => void;
   saving: Working;
   name: string;
@@ -213,7 +212,6 @@ export function ProtocolsStep(p: ProtocolsStepProps) {
   return (
     <>
       <StepHeader
-        step={p.step}
         title="Protocols"
         facts={
           <>
@@ -222,7 +220,7 @@ export function ProtocolsStep(p: ProtocolsStepProps) {
             <PointsFacts counts={pointCounts(p.forms)} />
           </>
         }
-        lede="Set the voltage command each protocol was recorded with, and how much each counts in a fit. Values marked default came from the template, not from your workbook: check them against your recordings."
+        lede="Set the voltage command each protocol was recorded with, and how much each counts in a fit. Values marked default came from the template, not from your workbook. Check them against your recordings."
         status={status}
         tone={st.blocked && !st.checking ? "ink" : "plain"}
         discard={p.discard}

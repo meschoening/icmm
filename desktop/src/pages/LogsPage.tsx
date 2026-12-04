@@ -79,6 +79,7 @@ import type {
 } from "../wire/types.gen";
 import { useShownPath } from "../ui/paths";
 import { ReportFromHere } from "../report/ReportFromHere";
+import { CRUMB } from "../ui/crumbs";
 
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
@@ -203,8 +204,8 @@ export function StartLogsPage() {
         heading={heading}
         name={`${title} · start ${params.start} · logs`}
       >
-        <ShowOnceConnected platform={platform} kind="Runs" one>
-          this start’s logs
+        <ShowOnceConnected platform={platform} kind="Runs" subject="many">
+          This start’s logs
         </ShowOnceConnected>
       </Frame>
     );
@@ -389,19 +390,19 @@ function startEmpty({
       say: running
         ? `Start ${n} hasn’t written anything to its job log.`
         : `Start ${n} wrote nothing to its job log.`,
-      meta: `A start that runs cleanly leaves it empty: its progress is in its Start log. An error${own} would show here.`,
+      meta: `A start that runs cleanly leaves it empty. Its progress is in its Start log. An error${own} would show here.`,
     };
   }
   if (running) {
     return {
-      say: `Nothing logged yet: start ${n} is ${start.state === "queued" ? "queued" : "starting up"}.`,
-      meta: "Its first line comes with its first generation, and the log follows from there.",
+      say: `Nothing logged yet. Start ${n} is ${start.state === "queued" ? "queued" : "starting up"}.`,
+      meta: "Its first line comes with its first generation.",
     };
   }
   const logged = tryNumber === start.try_number && (start.evaluations ?? 0) > 0;
   if (!read.found && (logged || tryNumber < start.try_number)) return gone;
   return {
-    say: `Nothing logged: start ${n} stopped before its first generation.`,
+    say: `Nothing logged. Start ${n} stopped before its first generation.`,
     meta: "Its job log says why.",
   };
 }
@@ -419,27 +420,36 @@ function StartCrumbs({
   const [id, topology] = title.slice(1).split("/");
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/runs" className="link">
+      <Link to="/runs" className="link" activeOptions={CRUMB}>
         Runs
       </Link>
       <span aria-hidden="true">/</span>
       {run !== undefined && (
         <>
-          <Link to="/runs/$id" params={{ id }} className="link">
+          <Link to="/runs/$id" params={{ id }} className="link" activeOptions={CRUMB}>
             <span className="mono">#{run.id}</span> {run.config.name}
           </Link>
           <span aria-hidden="true">/</span>
         </>
       )}
-      <Link to="/runs/$id/$topology" params={{ id, topology }} className="link mono">
+      <Link
+        to="/runs/$id/$topology"
+        params={{ id, topology }}
+        className="link mono"
+        activeOptions={CRUMB}
+      >
         {title}
       </Link>
       <span aria-hidden="true">/</span>
-      <Link to="/runs/$id/$topology/$start" params={{ id, topology, start }} className="link">
+      <Link
+        to="/runs/$id/$topology/$start"
+        params={{ id, topology, start }}
+        className="link"
+        activeOptions={CRUMB}
+      >
         start {start}
       </Link>
       <span aria-hidden="true">/</span>
-      <span aria-current="page">logs</span>
     </nav>
   );
 }
@@ -551,8 +561,8 @@ export function CoordinatorLogPage() {
         heading={heading}
         name={`#${params.id} · coordinating job log`}
       >
-        <ShowOnceConnected platform={platform} kind="Runs" one>
-          this run’s coordinating job log
+        <ShowOnceConnected platform={platform} kind="Runs" subject="one">
+          This run’s coordinating job log
         </ShowOnceConnected>
       </Frame>
     );
@@ -680,23 +690,22 @@ function coordinatorEmpty(
   };
 }
 
-/** "Runs / #214 herg-wt-11state / coordinating job log"; the run's once it's read. */
+/** "Runs / #214 herg-wt-11state /"; the run's once it's read. */
 function RunCrumbs({ id, run }: { id: string; run: Pick<Run, "id" | "config"> | undefined }) {
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/runs" className="link">
+      <Link to="/runs" className="link" activeOptions={CRUMB}>
         Runs
       </Link>
       <span aria-hidden="true">/</span>
       {run !== undefined && (
         <>
-          <Link to="/runs/$id" params={{ id }} className="link">
+          <Link to="/runs/$id" params={{ id }} className="link" activeOptions={CRUMB}>
             <span className="mono">#{run.id}</span> {run.config.name}
           </Link>
           <span aria-hidden="true">/</span>
         </>
       )}
-      <span aria-current="page">coordinating job log</span>
     </nav>
   );
 }
@@ -909,11 +918,7 @@ function LogBox({
     toEnd();
   };
 
-  const note = !following
-    ? ""
-    : kind === "start" && lines.length > 0
-      ? "a few new lines every 5 s"
-      : "checks every 5 s";
+  const note = following ? "every 5 s" : "";
   const reveal = platform.type === "local";
 
   return (

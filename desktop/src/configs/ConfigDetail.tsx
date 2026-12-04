@@ -1,8 +1,8 @@
 /**
  * A config's detail on Configs (LaptopConfigs), beside the list: its name
- * with Edit, Submit run and ···, its facts, then every setting in Data,
- * Topology and Optimization, and the runs submitted from it. Runs come with
- * Submit & Runs, so until then the runs list shows its no-runs state.
+ * with Edit, Submit run and ···, then every setting in Data, Topology and
+ * Optimization, and the runs submitted from it. No summary line sits under
+ * the name: the selected row says it, and the rows below say each (#621).
  *
  * Submit run says why it can't under the buttons: the config's dataset was
  * deleted, or its current revision can't be read (#180). ··· holds
@@ -42,7 +42,7 @@ import { MoreMenu } from "./MoreMenu";
 import { useConfig, useTopologyCounts } from "./queries";
 import { newerWords } from "../newer";
 import { UnreadableBox } from "./UnreadableBox";
-import { bound, generationsOf, generationWords, idWords, submitBlocker, whole } from "./words";
+import { bound, idWords, submitBlocker, whole } from "./words";
 import { useDelete } from "./useDelete";
 import { useConfigWrite } from "./write";
 
@@ -59,7 +59,7 @@ export function ConfigDetail({
   onDeleted,
 }: {
   id: string;
-  /** The config as the list has it: its name and facts while it's read, or when it can't be. */
+  /** The config as the list has it: its name while it's read, or when it can't be. */
   listed: ConfigSummary | undefined;
   platform: Platform;
   /** The platform's datasets, for the protocols its dataset has. */
@@ -85,7 +85,6 @@ export function ConfigDetail({
       <Unreadable
         id={id}
         name={name}
-        listed={listed}
         platform={platform}
         error={unreadable}
         onDeleted={onDeleted}
@@ -110,7 +109,6 @@ export function ConfigDetail({
       <Frame
         id={id}
         name={name}
-        facts={listed && <ListedFacts listed={listed} />}
         blocked={`ICMM couldn’t read ${called}`}
       >
         <FailureBox
@@ -127,7 +125,6 @@ export function ConfigDetail({
     <Frame
       id={id}
       name={name}
-      facts={listed && <ListedFacts listed={listed} />}
       blocked={`Waiting for ${called} to load`}
     >
       <Reading>
@@ -143,14 +140,13 @@ export function ConfigDetail({
 
 /**
  * The detail's head: the name, with Edit, Submit run and ···, and why Submit
- * run can't be used under them; the facts under the whole row; then the
- * rest. Without `actions`, each is grayed with `blocked` as its reason.
+ * run can't be used under them; then the rest. Without `actions`, each is
+ * grayed with `blocked` as its reason.
  */
 function Frame({
   id,
   name,
   deleted = false,
-  facts,
   blocked,
   actions,
   children,
@@ -158,7 +154,6 @@ function Frame({
   id: string;
   name: string | undefined;
   deleted?: boolean;
-  facts?: ReactNode;
   /** Why the actions can't be used, where `actions` isn't given. */
   blocked?: string;
   actions?: ReactNode;
@@ -174,7 +169,6 @@ function Frame({
           </h2>
           {actions ?? <BlockedActions name={name} blocked={blocked ?? ""} />}
         </div>
-        {facts !== undefined && <p className="facts">{facts}</p>}
       </div>
       {children}
     </article>
@@ -207,31 +201,6 @@ function BlockedActions({ name, blocked }: { name: string | undefined; blocked: 
         />
       </div>
     </div>
-  );
-}
-
-/** The facts as the list has them, while the config reads or when it can't. */
-function ListedFacts({ listed }: { listed: ConfigSummary }) {
-  const { dataset, num_states, which, topologies, starts } = listed;
-  return (
-    <Facts
-      dataset={dataset.name ?? dataset.id}
-      deleted={dataset.deleted}
-      states={num_states}
-      which={which}
-      topologies={topologies}
-      each={topologies !== null && topologies > 0 && starts !== null ? starts / topologies : null}
-      starts={starts}
-    />
-  );
-}
-
-function DatasetName({ name, deleted }: { name: string; deleted: boolean }) {
-  return (
-    <>
-      <span className="mono n">{name}</span>
-      {deleted && <span className="cf-gone"> deleted</span>}
-    </>
   );
 }
 
@@ -305,7 +274,6 @@ function Shown({
       id={saved.id}
       name={name}
       deleted={gone !== undefined}
-      facts={<ShownFacts saved={saved} />}
       actions={
         <div className="cf-actions">
           <div className="cf-buttons">
@@ -368,80 +336,6 @@ function Shown({
   );
 }
 
-/** The facts as the config was saved. */
-function ShownFacts({ saved }: { saved: SavedConfig }) {
-  const { config, dataset, topologies, starts } = saved;
-  return (
-    <Facts
-      dataset={dataset.name ?? dataset.id}
-      deleted={dataset.deleted}
-      states={config.topology.num_states}
-      which={config.topology.which.kind}
-      topologies={topologies}
-      each={config.search.starts_per_topology}
-      starts={starts}
-    />
-  );
-}
-
-/** "herg-wt · 11 states · 5 random topologies × 100 = 500 starts" (LaptopConfigs). */
-function Facts({
-  dataset,
-  deleted,
-  states,
-  which,
-  topologies,
-  each,
-  starts,
-}: {
-  dataset: string;
-  deleted: boolean;
-  states: number | null;
-  which: ConfigSummary["which"];
-  topologies: number | null;
-  /** Starts per topology. */
-  each: number | null;
-  starts: number | null;
-}) {
-  return (
-    <>
-      <DatasetName name={dataset} deleted={deleted} />
-      {states !== null && (
-        <>
-          {" "}
-          · <span className="mono n">{states}</span> {states === 1 ? "state" : "states"}
-        </>
-      )}
-      {topologies !== null && each !== null && starts !== null && (
-        <>
-          {" "}
-          · <Topologies which={which} n={topologies} /> ×{" "}
-          <span className="mono n">{whole(each)}</span> ={" "}
-          <span className="mono n">{whole(starts)}</span> {starts === 1 ? "start" : "starts"}
-        </>
-      )}
-    </>
-  );
-}
-
-/** "5 random topologies", its number in mono. */
-function Topologies({ which, n }: { which: ConfigSummary["which"]; n: number }) {
-  const noun = n === 1 ? "topology" : "topologies";
-  const num = <span className="mono n">{whole(n)}</span>;
-  if (which === "all")
-    return (
-      <>
-        all {num} {noun}
-      </>
-    );
-  return (
-    <>
-      {num} {which === "sample" ? "random " : which === "ids" ? "specific " : ""}
-      {noun}
-    </>
-  );
-}
-
 /** Data, Topology and Optimization, then the runs from this config (LaptopConfigs). */
 function Settings({
   saved,
@@ -453,7 +347,6 @@ function Settings({
   const { config, dataset } = saved;
   const { search, bounds, topology } = config;
   const protocols = datasets?.find((d) => d.id === dataset.id)?.protocols.length;
-  const generations = generationsOf(search.evaluation_budget, search.population);
   return (
     <div className="cf-sections">
       <section aria-labelledby="cfg-data" className="cf-section">
@@ -500,15 +393,6 @@ function Settings({
         <h3 id="cfg-optimization" className="label">
           Optimization
         </h3>
-        {/* A saved config has a population of at least 2 and a budget, so this always shows. */}
-        {generations !== null && (
-          <p className="hint cf-lead">
-            Each start runs <span className="n">{whole(search.population)}</span> objective function
-            evaluations a generation for <span className="n">{whole(generations)}</span>
-            {"\u00a0"}
-            {generationWords(generations)}.
-          </p>
-        )}
         <dl>
           <Kv k="Starts per topology">
             <span className="mono cf-v">{whole(search.starts_per_topology)}</span>
@@ -636,14 +520,12 @@ function NotHere({ platform }: { platform: Platform }) {
 function Unreadable({
   id,
   name,
-  listed,
   platform,
   error,
   onDeleted,
 }: {
   id: string;
   name: string | undefined;
-  listed: ConfigSummary | undefined;
   platform: Platform;
   error: UnreadableError;
   onDeleted: () => void;
@@ -656,7 +538,6 @@ function Unreadable({
     <Frame
       id={id}
       name={name}
-      facts={listed && <ListedFacts listed={listed} />}
       actions={
         <div className="cf-actions">
           <div className="cf-buttons">

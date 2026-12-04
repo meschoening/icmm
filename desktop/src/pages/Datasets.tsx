@@ -10,12 +10,12 @@
  * it saves tops the list, tinted until the page is left, and takes focus.
  *
  * The change feed's `datasets` reads the list again. Not connected, the
- * page says when the datasets show; reconnecting keeps the last list.
+ * page has no facts line and says when the datasets show; reconnecting
+ * keeps the last list.
  */
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useNow } from "../connection/useNow";
-import { allDatasetsCount } from "../datasets/detail/counts";
 import { ShowOnceConnected } from "../datasets/detail/ShowOnceConnected";
 import { templateWords, modifiedWords } from "../datasets/detail/words";
 import { useActivePlatform, useHeldFailure } from "../datasets/detail/read";
@@ -33,7 +33,7 @@ import { useConnection } from "../shell/connection";
 import { BreakingName } from "../ui/BreakingName";
 import { ListEmpty, ReadingFacts } from "../ui/HeadFacts";
 import { PageHeading } from "../ui/PageHeading";
-import type { DatasetSummary, RunsDataset, SavedPlatform, WireError } from "../wire/types.gen";
+import type { DatasetSummary, RunsDataset, WireError } from "../wire/types.gen";
 import { ReportFromHere } from "../report/ReportFromHere";
 
 export function DatasetsPage() {
@@ -84,7 +84,7 @@ export function DatasetsPage() {
           <PageHeading>Datasets</PageHeading>
           {platform === undefined ? null : shows === "list" ? (
             datasets!.length > 0 ? (
-              <ListFacts datasets={datasets!} platform={platform} />
+              <ListFacts datasets={datasets!} />
             ) : (
               <p className="facts">None on {inSentence(platform)} yet</p>
             )
@@ -92,9 +92,7 @@ export function DatasetsPage() {
             <p className="facts">Couldn’t read the datasets</p>
           ) : shows === "reading" ? (
             <ReadingFacts>Reading the datasets on {inSentence(platform)}…</ReadingFacts>
-          ) : (
-            <p className="facts">Not connected to {inSentence(platform)}</p>
-          )}
+          ) : null}
         </div>
         <div className="head-acts">
           {importer.button}
@@ -118,7 +116,7 @@ export function DatasetsPage() {
         </p>
       )}
       {platform === undefined || shows === "offline" ? (
-        <ShowOnceConnected platform={platform}>its datasets</ShowOnceConnected>
+        <ShowOnceConnected platform={platform}>datasets</ShowOnceConnected>
       ) : shows === "list" ? (
         <List datasets={datasets!} imported={imported?.id} />
       ) : shows === "failure" ? (
@@ -134,21 +132,11 @@ export function DatasetsPage() {
   );
 }
 
-/** "5 datasets · 15 protocols · 183 points · on McKelvey HPC". */
-function ListFacts({
-  datasets,
-  platform,
-}: {
-  datasets: DatasetSummary[];
-  platform: Pick<SavedPlatform, "type" | "name">;
-}) {
-  const { protocols, points } = allDatasetsCount(datasets);
+/** "5 datasets": each row counts its own points, and the pill names the platform (#617). */
+function ListFacts({ datasets }: { datasets: DatasetSummary[] }) {
   return (
     <p className="facts">
-      <span className="n">{datasets.length}</span> {datasets.length === 1 ? "dataset" : "datasets"}{" "}
-      · <span className="n">{protocols}</span> {protocols === 1 ? "protocol" : "protocols"} ·{" "}
-      <span className="n">{points}</span> {points === 1 ? "point" : "points"} · on{" "}
-      {inSentence(platform)}
+      <span className="n">{datasets.length}</span> {datasets.length === 1 ? "dataset" : "datasets"}
     </p>
   );
 }
@@ -207,15 +195,14 @@ function List({
           />
         ))}
       </div>
-      <Foot className="ds-foot" />
     </section>
   );
 }
 
-/** What New dataset and Import are for: under the list, or in the card when there's none. */
-function Foot({ className }: { className?: string }) {
+/** What New dataset and Import are for, in the card when there's no dataset yet. */
+function Foot() {
   return (
-    <p className={className}>
+    <p>
       Build a dataset from an Excel workbook with{" "}
       <Link to="/datasets/new" className="link">
         New dataset
@@ -248,12 +235,18 @@ function Row({
         <Link to="/datasets/$id" params={{ id: d.id }} className="row-link mono ds-link">
           {d.name}
         </Link>
+        {/* Its points: the Protocols column lists its protocols, or, unreadable, says why in
+            their place, so the count stays then (#617). */}
         <span className="ds-sub">
-          <span className="nw">
-            <span className="n">{d.protocols.length}</span>{" "}
-            {d.protocols.length === 1 ? "protocol" : "protocols"}
-          </span>{" "}
-          ·{" "}
+          {d.unreadable !== null && (
+            <>
+              <span className="nw">
+                <span className="n">{d.protocols.length}</span>{" "}
+                {d.protocols.length === 1 ? "protocol" : "protocols"}
+              </span>{" "}
+              ·{" "}
+            </>
+          )}
           <span className="nw">
             <span className="n">{points}</span> {points === 1 ? "point" : "points"}
             {d.interpolated !== null && d.interpolated > 0 && (
@@ -342,17 +335,17 @@ function Row({
 /**
  * The dataset's best run on its current data: its Val RMSE, or its Train
  * RMSE without validation points, each saying which ("val 0.0393", RF23),
- * then which run, at how many states; "—" before one, saying why.
+ * then which run, at how many states; "—" before one, and "3 on earlier
+ * data" when every run fit an earlier revision. With no run, Runs' 0 says
+ * why (#617).
  */
 function Best({ runs }: { runs: RunsDataset | undefined }) {
   const best = runs?.best_val ?? runs?.best_train ?? null;
   if (runs === undefined || best === null) {
     const why =
-      runs === undefined || runs.runs === 0
-        ? "no runs yet"
-        : runs.runs_earlier === runs.runs
-          ? `${runs.runs_earlier.toLocaleString("en-US")} on earlier data`
-          : undefined;
+      runs !== undefined && runs.runs > 0 && runs.runs_earlier === runs.runs
+        ? `${runs.runs_earlier.toLocaleString("en-US")} on earlier data`
+        : undefined;
     return (
       <div role="cell" className="ds-best">
         <span className="mono ds-dash" aria-label="none">

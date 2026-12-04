@@ -139,9 +139,7 @@ function lockOf(setup: Setup, active: SavedPlatform | undefined): string {
   if (setup.kind !== "offline" && active !== undefined) {
     return `Opens once ${inSentence(active)} is set up.`;
   }
-  return active?.type === "local"
-    ? "Opens once you’re connected. Datasets already on this computer will appear then."
-    : "Opens once you’re connected. Datasets already on the cluster will appear then.";
+  return "Opens once you’re connected.";
 }
 
 function StepOne({
@@ -371,8 +369,6 @@ function StepOne({
             follow(id);
           })
         }
-        // Setup comes before any run.
-        keepGoing={false}
       >
         {foot !== null && <div className="card-foot">{foot}</div>}
       </PlatformCard>
@@ -394,7 +390,7 @@ function PlatformsNote({ problem }: { problem: PlatformsProblem }) {
         {problem.moves_aside && (
           <p className="fail-next">
             They’re still in that file. Connecting here starts a new list and moves the old file
-            aside, so nothing is lost.
+            aside.
           </p>
         )}
         <p className="term fail-raw">{problem.details}</p>
@@ -415,7 +411,7 @@ const LATER: LaterStep[] = [
   {
     title: "Add a dataset",
     description:
-      "Drop in the Excel workbook of your voltage-clamp recordings. Each sheet becomes a protocol: start from a template (G/V activation, inactivation, recovery, decay time, time to peak) or build your own step by step.",
+      "Drop in the Excel workbook of your voltage-clamp recordings. Each sheet becomes a protocol.",
     lock: "",
     button: "New dataset",
     to: "/datasets/new",
@@ -431,7 +427,7 @@ const LATER: LaterStep[] = [
   {
     title: "Submit a run",
     description:
-      "Each topology’s starts run in parallel; topologies are then ranked by how well they predict the recordings held out for validation.",
+      "Topologies are ranked by how well they predict the recordings held out for validation.",
     lock: "Needs a config.",
     button: "Submit a run",
     to: "/runs/submit",

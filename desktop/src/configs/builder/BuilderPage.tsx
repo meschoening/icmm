@@ -88,6 +88,7 @@ import { fromResultsDraft, parsePicks, useFromResults, type FromResults } from "
 import { NameData, Optimization, Topology } from "./Sections";
 import { statusOf } from "./status";
 import { useOpened } from "../../shell/palette/recents";
+import { CRUMB } from "../../ui/crumbs";
 
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
@@ -147,10 +148,10 @@ export function NewConfigPage() {
     );
   }
   return (
-    <Frame crumb="New config" title="New config">
+    <Frame title="New config">
       {platform === undefined || c.status !== "connected" ? (
         <ShowOnceConnected platform={platform} kind="Configs">
-          its datasets
+          datasets
         </ShowOnceConnected>
       ) : datasets.isError ? (
         <FailureBox
@@ -267,7 +268,8 @@ export function EditConfigPage() {
       ? undefined
       : offline
         ? {
-            facts: <p className="facts">Not connected to {where}</p>,
+            // No facts line: the pill and the note below say it (#622, as Datasets since #617).
+            facts: null,
             why: `Waits for ${where} to connect`,
           }
         : damaged
@@ -297,8 +299,8 @@ export function EditConfigPage() {
   return (
     <Frame crumb={name} mono title="Edit config" waits={waits} back={id}>
       {offline ? (
-        <ShowOnceConnected platform={platform} kind="Configs" one>
-          this config
+        <ShowOnceConnected platform={platform} kind="Configs" subject="one">
+          This config
         </ShowOnceConnected>
       ) : unreadable !== undefined ? (
         damaged ? (
@@ -359,7 +361,7 @@ function useKept<T>(data: T | undefined): T | undefined {
   return data ?? kept;
 }
 
-/** Edit config's head before its config is read: the facts line, and why Save changes waits. */
+/** Edit config's head before its config is read: the facts line (none while not connected), and why Save changes waits. */
 interface Waits {
   facts: React.ReactNode;
   why: string;
@@ -377,7 +379,7 @@ function Frame({
   back,
   children,
 }: {
-  crumb: string | undefined;
+  crumb?: string;
   mono?: boolean;
   title: string;
   waits?: Waits;
@@ -388,7 +390,7 @@ function Frame({
   return (
     <div className="page cb-page">
       <section className="cb-head">
-        <div className="cb-head-text">
+        <div className={waits?.facts === null ? "cb-head-text bare" : "cb-head-text"}>
           <Crumbs crumb={crumb} mono={mono} />
           <PageHeading>{title}</PageHeading>
           {waits?.facts}
@@ -431,16 +433,14 @@ function WaitingActs({ why, back }: { why: string; back: string | undefined }) {
 function Crumbs({ crumb, mono }: { crumb: string | undefined; mono: boolean }) {
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/configs" className="link">
+      <Link to="/configs" className="link" activeOptions={CRUMB}>
         Configs
       </Link>
+      <span aria-hidden="true">/</span>
       {crumb !== undefined && (
-        <>
-          <span aria-hidden="true">/</span>
-          <span className={mono ? "mono" : undefined} aria-current="page">
-            {crumb}
-          </span>
-        </>
+        <span className={mono ? "mono" : undefined} aria-current="page">
+          {crumb}
+        </span>
       )}
     </nav>
   );
@@ -509,7 +509,6 @@ function Builder({
     body: string;
     input: Omit<SaveConfigParams, "request_key">;
   } | null>(null);
-  const at = inSentence(platform);
 
   /** The revision its changes are to: the one it opened on, or the one Reload showed. */
   const [base, setBase] = useState(editing?.opened ?? null);
@@ -859,9 +858,7 @@ function Builder({
   const save_ = useBlocker(status.blocked);
   const reload_ = useBlocker(newer ? undefined : "Reload waits until the newer config is read.");
   const facts =
-    editing === null ? (
-      <>On {at} · nothing runs until you submit</>
-    ) : (
+    editing === null ? null : (
       <>
         Saved {savedWhen(base!.modified_at, now)}
         {editing.copyOf !== undefined && (
@@ -934,12 +931,12 @@ function Builder({
   return (
     <div className="page cb-page" data-config={base?.id} data-dataset={draft.dataset}>
       <section className="cb-head">
-        <div className="cb-head-text">
-          <Crumbs crumb={editing === null ? "New config" : name} mono={editing !== null} />
+        <div className={facts === null ? "cb-head-text bare" : "cb-head-text"}>
+          <Crumbs crumb={editing === null ? undefined : name} mono />
           <PageHeading landing={!copy}>
             {editing === null ? "New config" : "Edit config"}
           </PageHeading>
-          <p className="facts">{facts}</p>
+          {facts !== null && <p className="facts">{facts}</p>}
         </div>
         <div className="hacts">
           <div className="acts">
@@ -1158,12 +1155,10 @@ function BadIcon() {
 function NotesLine({
   before,
   count,
-  after,
   onNotes,
 }: {
   before: string;
   count: string;
-  after: string;
   onNotes: () => void;
 }) {
   return (
@@ -1172,7 +1167,6 @@ function NotesLine({
       <button type="button" className="link" onClick={onNotes}>
         {count}
       </button>
-      {after}
     </span>
   );
 }

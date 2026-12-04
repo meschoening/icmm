@@ -3,28 +3,10 @@
  * (LaptopSettings, LaptopFirstRun). Settings sets it with the When ICMM opens
  * menu beside Add compute platform; First launch with a switch row that sets
  * the same choice for the platform in step 1. Either applies at once, with no
- * Save. The launch platform's card carries the auto-connects tag.
+ * Save.
  */
 import { useId } from "react";
 import type { SavedPlatform } from "../wire/types.gen";
-
-/** The tag beside the launch platform's name. */
-export function LaunchTag() {
-  return (
-    <span className="lmark" title="ICMM connects to it when it opens">
-      <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-        <path
-          d="M3.6 3.4a3.9 3.9 0 1 0 4.8 0"
-          stroke="currentColor"
-          strokeWidth="1.4"
-          strokeLinecap="round"
-        />
-        <path d="M6 1.3v4.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-      auto-connects
-    </span>
-  );
-}
 
 const DONT_CONNECT = "";
 const UNSET = "unset";
@@ -83,7 +65,7 @@ export function LaunchSwitch({
 }) {
   const id = useId();
   const hint = on
-    ? "this device only"
+    ? "this computer only"
     : other !== undefined
       ? `ICMM connects to ${other} instead`
       : "ICMM opens without connecting";

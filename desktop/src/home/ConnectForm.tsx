@@ -161,9 +161,7 @@ export function ConnectForm({
   return (
     <div className="step-box connect">
       {note}
-      <p className="ink-2">
-        Any cluster you can reach over SSH, or this computer if you’d rather keep it local.
-      </p>
+      <p className="ink-2">A cluster you reach over SSH, or this computer.</p>
       <form
         className="connect-form"
         aria-label="Connect over SSH"
@@ -316,14 +314,6 @@ export function ConnectForm({
           </p>
         )}
       </form>
-      <dl className="then">
-        <dt>Then</dt>
-        <dd>
-          ICMM installs its engine on the cluster the first time, starts and checks its scheduler
-          (SLURM). Then it asks where to keep results, and for your job settings: account,
-          partition, CPUs and memory per start.
-        </dd>
-      </dl>
     </div>
   );
 }

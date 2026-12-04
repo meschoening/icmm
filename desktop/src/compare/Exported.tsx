@@ -25,7 +25,7 @@ export function Exported({
     <div className="note-ask cmp-exported" role="status">
       <p>
         Exported <span className="n">{count}</span> {count === 1 ? "figure" : "figures"} to{" "}
-        <span className="mono">{file}</span> in {folder}: one SVG per protocol.
+        <span className="mono">{file}</span> in {folder}, one SVG per protocol.
         <span className="hint">
           Each protocol’s overlay with its legend and RMSE table, in light colors.
         </span>

@@ -3,7 +3,7 @@
  * the run goes to and the Job defaults it would use, a forecast of when it
  * would begin (the user's SLURM jobs against the cluster's job limit, or this
  * computer's slots, as blocks of the runs holding them), how long each start
- * takes and its pace per topology, and the stages after a submit.
+ * takes and its pace per topology.
  */
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -17,7 +17,6 @@ import type { JobDefaults, SavedPlatform } from "../wire/types.gen";
 import { etaWords, type Block, type Forecast } from "./forecast";
 import { plural } from "./estimate";
 import { whereProcesses, type Begins, type TimeView } from "./plan";
-import { Stages } from "./Stages";
 import type { JobsRetry, Plan } from "./usePlan";
 
 /** The platform as far as it's known: an SSH platform's saved entry says its user and host. */
@@ -90,7 +89,6 @@ export function PlatformAside({
         working={working}
       />
       {plan.time !== undefined && plan.job !== undefined && <Rows time={plan.time} />}
-      {plan.stages !== undefined && <Stages stages={plan.stages} />}
     </aside>
   );
 }
@@ -107,8 +105,7 @@ function JobRows({ plan, platform }: { plan: Plan; platform: Platform }) {
       case "offline":
         return (
           <p className="hint sub-plat-gap">
-            {platform.name} keeps its settings in its Data folder, so they show here once it’s
-            connected.
+            Its Platform settings show here once it’s connected.
           </p>
         );
       default:

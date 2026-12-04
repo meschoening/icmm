@@ -114,6 +114,7 @@ import type {
 import { useShownPath } from "../ui/paths";
 import { commands } from "../wire/api.gen";
 import { ReportFromHere } from "../report/ReportFromHere";
+import { CRUMB } from "../ui/crumbs";
 
 /** No runs, the same array each render. */
 const NO_RUNS: RunSummary[] = [];
@@ -292,8 +293,8 @@ export function RunPage() {
   if (platform === undefined || (!canAsk(c) && shown === undefined)) {
     return (
       <Frame id={param}>
-        <ShowOnceConnected platform={platform} kind="Runs" one>
-          this run
+        <ShowOnceConnected platform={platform} kind="Runs" subject="one">
+          This run
         </ShowOnceConnected>
       </Frame>
     );
@@ -342,7 +343,7 @@ function Frame({ id, children }: { id: string; children?: React.ReactNode }) {
   return (
     <div className="page rd">
       <section className="ds-head">
-        <Crumbs id={id} />
+        <Crumbs />
         <PageHeading>
           <span className="title-id rd-quiet-id">#{id}</span>
         </PageHeading>
@@ -353,16 +354,13 @@ function Frame({ id, children }: { id: string; children?: React.ReactNode }) {
   );
 }
 
-function Crumbs({ id }: { id: string }) {
+function Crumbs() {
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/runs" className="link">
+      <Link to="/runs" className="link" activeOptions={CRUMB}>
         Runs
       </Link>
       <span aria-hidden="true">/</span>
-      <span className="mono" aria-current="page">
-        #{id}
-      </span>
     </nav>
   );
 }
@@ -617,7 +615,7 @@ function Detail({
       <section className="rd-headwrap">
         <div className="rd-head">
           <div className="rd-head-text">
-            <Crumbs id={String(r.id)} />
+            <Crumbs />
             <span className={state.failed ? "st st-failed rd-state" : "st rd-state"}>
               <span className={state.glyph} aria-hidden="true" />
               {state.word}

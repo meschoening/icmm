@@ -84,6 +84,7 @@ import {
   templateWords,
 } from "./words";
 import { ReportFromHere } from "../../report/ReportFromHere";
+import { CRUMB } from "../../ui/crumbs";
 
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
@@ -119,8 +120,8 @@ export function DatasetPage() {
         duplicate={<BlockedDuplicate blocker="Duplicates once you’re connected" />}
         exportBlocker="Exports once you’re connected"
       >
-        <ShowOnceConnected platform={platform} one={name !== undefined}>
-          {name === undefined ? "this dataset" : <span className="mono">{name}</span>}
+        <ShowOnceConnected platform={platform} subject="one">
+          {name === undefined ? "This dataset" : <span className="mono">{name}</span>}
         </ShowOnceConnected>
       </Frame>
     );
@@ -219,15 +220,10 @@ function Frame({
     <div className="page ds-page">
       <section className="ds-head">
         <nav aria-label="Breadcrumb" className="crumbs">
-          <Link to="/datasets" className="link">
+          <Link to="/datasets" className="link" activeOptions={CRUMB}>
             Datasets
           </Link>
           <span aria-hidden="true">/</span>
-          {name !== undefined && (
-            <span className="mono" aria-current="page">
-              {name}
-            </span>
-          )}
         </nav>
         <div className="ds-title-row">
           <div className="ds-title">
@@ -387,8 +383,6 @@ function Unreadable({
       facts={
         listed !== undefined && points !== undefined ? (
           <>
-            <span className="n">{listed.protocols.length}</span>{" "}
-            {listed.protocols.length === 1 ? "protocol" : "protocols"} ·{" "}
             <span className="n">{points}</span> {points === 1 ? "point" : "points"}
             <ConfigsFact configs={configs} /> · modified {modifiedWords(listed.modified_at, now)}
           </>
@@ -722,10 +716,7 @@ function Shown({
   const keepOne = keepOneTrain(checked.issues ?? []);
   const gone = deleted ? `Another computer deleted ${name}.` : undefined;
   // A deleted dataset's revisions stay, so Export still saves the one the page shows.
-  const exporter = useExport(
-    { id: dataset.id, revision: dataset.revision, name, protocols: content.protocols.length },
-    undefined,
-  );
+  const exporter = useExport({ id: dataset.id, revision: dataset.revision, name }, undefined);
   // ⌘K's Export <dataset>… opens the page to export it.
   useAsked(
     useSearch({ from: "/datasets/$id" }).start,
@@ -827,8 +818,6 @@ function Shown({
       }
       facts={
         <>
-          <span className="n">{marked.protocols.length}</span>{" "}
-          {content.protocols.length === 1 ? "protocol" : "protocols"} ·{" "}
           <PointsFacts counts={counts} />
           <ConfigsFact configs={configs} />
           <RunsFact runs={dsRuns} />
@@ -1066,7 +1055,7 @@ function Legend({
           <circle cx="7" cy="7" r="5.5" className="ring-glyph" />
           <circle cx="7" cy="7" r="2.2" className="dot-glyph" />
         </svg>
-        the point read out under its chart, and drawn dark at right — hover a point to switch
+        the point read out under its chart · hover a point to switch
       </span>
       {validation ? (
         <span className="key">
@@ -1142,7 +1131,7 @@ function ProtocolSection({
   return (
     <section
       id={id}
-      aria-label={`${p.name} — ${shape}`}
+      aria-label={`${p.name}, ${shape}`}
       className={`dd-protocol${a.asking ? " asking" : ""}`}
     >
       {a.asking && (

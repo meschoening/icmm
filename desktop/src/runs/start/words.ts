@@ -190,21 +190,43 @@ function waitingWords(reason: string | null): string {
   return reason === "Resources" ? "waiting for nodes to free up" : queuedWords(reason, null);
 }
 
-/** "SLURM job 4482163_71 on c07", or "on this computer", "on Lab workstation". */
-function whereParts(c: StartContext): Part[] {
+/**
+ * " · SLURM job 4482163_71 on c07", or " · on this computer", " · on Lab
+ * workstation". Beside the On the cluster card, which shows its job and node,
+ * a SLURM job's is left to the card (#627).
+ */
+function whereParts(c: StartContext, card: boolean): Part[] {
   const r = c.start.ran_with;
   if (!c.slurm || r?.job_id == null) return [{ t: ` · on ${inSentence(c.platform)}` }];
+  if (card) return [];
   const parts: Part[] = [{ t: " · SLURM job " }, { t: r.job_id, cls: "n" }];
   if (r.node !== null) parts.push({ t: " on " }, { t: r.node, cls: "n" });
   return parts;
 }
 
+/** Where the status line is said. */
+export interface StatusAt {
+  /** The topology it's the Best start of: "#214/T12.3". */
+  bestOf?: string;
+  /**
+   * Whether the page shows the start's On the cluster card (the Start page;
+   * not the Logs view), which says its job, node and wall time, so the line
+   * doesn't (#627).
+   */
+  card?: boolean;
+}
+
 /**
  * What follows the status word: " · SLURM job 4482163_71 on c07 · started
  * 10:31 AM · ETA …". A finished start says when it ended and how long it
- * took, and `bestOf` names the topology it's the Best start of: "#214/T12.3".
+ * took, and names the topology it's the Best start of; beside the card, its
+ * job, node and how long it took are the card's.
  */
-export function statusParts(phase: Phase, c: StartContext, bestOf?: string): Part[] {
+export function statusParts(
+  phase: Phase,
+  c: StartContext,
+  { bestOf, card = false }: StatusAt = {},
+): Part[] {
   const parts: Part[] = [];
   const say = (t: string, cls?: Part["cls"]) => parts.push(cls ? { t, cls } : { t });
   const r = c.start.ran_with;
@@ -239,13 +261,13 @@ export function statusParts(phase: Phase, c: StartContext, bestOf?: string): Par
       if (phase === "finished" && bestOf !== undefined) say(` · best start of ${bestOf}`);
       const early = endedEarly(c.start);
       if (phase === "finished" && early !== undefined) say(` · ended ${reached(c)}: ${early}`);
-      parts.push(...tryParts(c.start), ...whereParts(c));
+      parts.push(...tryParts(c.start), ...whereParts(c, card));
       if (started !== undefined) say(` · started ${clock(started, c.now)}`);
       if (phase === "finished" && ended !== undefined) {
         say(` · ended ${clock(ended, c.now)}`);
         const took =
           tookSeconds(c) ?? (started === undefined ? undefined : (ended - started) / 1000);
-        if (took !== undefined) {
+        if (took !== undefined && !card) {
           say(" · took ");
           parts.push(...wallParts(took));
         }
@@ -308,7 +330,7 @@ export function statusParts(phase: Phase, c: StartContext, bestOf?: string): Par
         r?.exit_code == null ? " · stopped with an error" : ` · exit code ${exitCode(r.exit_code)}`,
       );
       say(` ${reached(c)}`);
-      parts.push(...whereParts(c));
+      parts.push(...whereParts(c, card));
       if (ended !== undefined) say(` · ended ${clock(ended, c.now)}`);
       break;
     }
@@ -699,9 +721,9 @@ export function whyOf(
         ...base,
         label: "Why it failed",
         what: `Error${r?.exit_code == null ? "" : ` · exit code ${exitCode(r.exit_code)}`}${exception === undefined ? "" : ` · ${exception}`}${on}${counted}`,
-        next: "An error is a problem in ICMM, not in your settings. Report it, and its job log goes with the report.",
+        next: "Report it, and its job log goes with the report.",
         report: true,
-        hint: `Resume fits it again from its seed${once}; the same error may come back.`,
+        hint: `Resume fits it again from its seed${once}. The same error may come back.`,
       };
   }
 }

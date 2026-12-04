@@ -187,9 +187,6 @@
   align-items: center;
   gap: 8px;
 }
-.cf-gone {
-  color: var(--ink-3);
-}
 
 /* ··· and its menu (LaptopConfigs' `menu`) */
 .cf-more {
@@ -317,13 +314,6 @@
 .cf-note {
   padding-top: 8px;
   border-top: 1px solid var(--line);
-  text-wrap: pretty;
-}
-/* Optimization's opening sentence (CF02), over its rows. */
-.cf-lead {
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-2);
   text-wrap: pretty;
 }
 .cf-section .ds-none {

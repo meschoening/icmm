@@ -45,7 +45,7 @@
  * is, and the raw line in small mono. The desktop writes all three, with the
  * ways forward and whether Retry now can help at all.
  */
-import { STATUS_LOOK, type Connection, type ConnectionState } from "../shell/connection";
+import { STATUS_LOOK, type Connection } from "../shell/connection";
 import { clock } from "../ui/clock";
 import type {
   ConnectFix,
@@ -159,24 +159,10 @@ export interface CardView {
    * Retry now, and nor has a host key, whose strip has its own buttons.
    */
   action: Action | null;
-  /** Whether "Its runs keep going." goes under the action: Disconnect and Stop reconnecting. */
-  keepGoing: boolean;
 }
 
 /** `c` is the platform's connection, or `undefined` when it isn't the Active platform. */
 export function cardView(c: Connection | undefined, kind: PlatformKind, now: number): CardView {
-  const view = card(c, kind, now);
-  return {
-    ...view,
-    keepGoing: view.action === "Disconnect" || view.action === "Stop reconnecting",
-  };
-}
-
-function card(
-  c: Connection | undefined,
-  kind: PlatformKind,
-  now: number,
-): Omit<CardView, "keepGoing"> {
   const status = c?.status ?? "not_connected";
   const { glyph, words } = STATUS_LOOK[status];
   const line = (fact = "", ticking = ""): StatusLine => ({ glyph, words, fact, ticking });
@@ -213,7 +199,7 @@ function card(
         action: "Cancel",
       };
     case "connected":
-      return { status: line(connectedFact(c, kind, now)), strip: null, action: "Disconnect" };
+      return { status: line(connectedFact(c, now)), strip: null, action: "Disconnect" };
     case "failed": {
       const failure = c.failure ?? "other";
       const key = c.host_key;
@@ -340,7 +326,7 @@ const OFFERS: Record<KeyOffer, KeyAskView["offer"]> = {
 
 function keyAsk(q: KeyQuestion, platform: string): KeyAskView {
   const again = q.offer === "add_again";
-  const signs = "ICMM signs in on its own, with no password.";
+  const signs = "ICMM signs in with no password.";
   let body: string;
   if (again) {
     body = `${q.host} no longer accepts the key ICMM made for it. It may have been removed from the cluster.`;
@@ -368,30 +354,25 @@ function and(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-function connectedFact(c: Connection, kind: PlatformKind, now: number): string {
-  if (c.since === null) return "";
-  const facts = [` since ${clock(c.since, now)}`];
-  if (kind === "ssh") facts.push("SSH");
-  const first = c.steps[0];
-  if (first !== undefined) facts.push(`last connect ${duration(c.since - first.started_at)}`);
-  return facts.join(" · ");
+function connectedFact(c: Connection, now: number): string {
+  return c.since === null ? "" : ` since ${clock(c.since, now)}`;
 }
 
 /** What a failed connect was doing, as its status line says it. */
-const AT: Record<ConnectStep, string> = {
-  signing_in: "at signing in",
-  adding_key: "at signing in",
-  installing_engine: "at installing the engine",
-  starting: "at starting ICMM",
-  checking: "at checking scheduler",
-  handing_over: "at starting ICMM",
+const WHILE: Record<ConnectStep, string> = {
+  signing_in: "while signing in",
+  adding_key: "while signing in",
+  installing_engine: "while installing the engine",
+  starting: "while starting ICMM",
+  checking: "while checking scheduler",
+  handing_over: "while starting ICMM",
 };
 
 function failedFact(c: Connection, kind: PlatformKind): string {
   if (c.failure === "host_key_changed") return " · the host key changed";
   const last = c.steps[c.steps.length - 1]?.step;
   if (last === undefined) return "";
-  return ` · ${AT[last === "checking" && kind === "local" ? "starting" : last]}`;
+  return ` ${WHILE[last === "checking" && kind === "local" ? "starting" : last]}`;
 }
 
 /** The start that counts: after an install, the one that follows it. */
@@ -519,24 +500,12 @@ export function duration(ms: number): string {
   return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-/** The Settings header's facts line: "McKelvey HPC · connected since 9:12 AM". */
-export function settingsFacts(c: ConnectionState, now = Date.now()): string | undefined {
-  if (c.status === "none") return undefined;
-  const { words } = STATUS_LOOK[c.status];
-  if (c.status === "connected" && c.since !== null) {
-    return `${c.platform} · ${words} since ${clock(c.since, now)}`;
-  }
-  return `${c.platform} · ${words}`;
-}
-
 /** Home's facts line when it isn't connected, connecting or failed. */
 export function homeFacts(c: Connection): string {
   switch (c.status) {
     case "connecting":
       return `Connecting to ${c.platform} · your runs show once it’s connected`;
-    case "failed":
-      return `Couldn’t connect to ${c.platform} · runs there keep going without the app`;
     default:
-      return `Not connected to ${c.platform} · runs there keep going without the app`;
+      return `Runs on ${c.platform} keep going without ICMM`;
   }
 }

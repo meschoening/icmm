@@ -66,22 +66,6 @@ function runBlocks(
     }));
 }
 
-const NUMBER_WORDS = [
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-  "nine",
-  "ten",
-];
-
-/** A count in words to ten, in digits above: "two", "11". */
-const numberWords = (n: number) => NUMBER_WORDS[n - 1] ?? String(n);
-
 /** A run that is short of space, held until its folders have room: it wins over any other verdict. */
 function heldForSpace(forecast: Forecast, space: Space): Forecast {
   const held: Forecast = {
@@ -122,15 +106,14 @@ const NEEDED_JOBS = {
  * ADR-0019), so with fewer free it is held. One free says another job must
  * finish; none free, or more running than the limit (squeue counts jobs outside
  * the partition too), says enough must, since how many isn't known. A limit
- * under JOBS_TO_BEGIN can't ever fit it, and says so. The hint counts each run's
- * coordinating job beside its `cap` starts. With room for both a run can begin
- * right away, never a promised start. With no limit read (`null`) nothing can
- * be told about a wait: "Unknown", with no glyph. No verdict blocks the submit.
+ * under JOBS_TO_BEGIN can't ever fit it, and says so. With room for both a run
+ * can begin right away, never a promised start. With no limit read (`null`)
+ * nothing can be told about a wait: "Unknown", with no glyph. No verdict blocks
+ * the submit.
  */
 export function slurmForecast(a: {
   jobs: JobCounts;
   limit: number | null;
-  cap: number;
   partition: string | null;
   inFlight: RunSummary[];
   etas: Map<number, number | undefined>;
@@ -162,7 +145,6 @@ export function slurmForecast(a: {
       say: "ICMM found no job limit it could read, so it can’t tell whether this run will wait. You can still submit it.",
     };
   } else if (a.limit - running < JOBS_TO_BEGIN) {
-    const k = runs.length;
     const free = a.limit - running;
     // A limit under JOBS_TO_BEGIN never has room, whatever is running. Otherwise one job short of
     // enough, or none free: with more running than the limit (squeue counts jobs outside the
@@ -182,11 +164,6 @@ export function slurmForecast(a: {
       tail: running >= a.limit ? " · limit" : "",
       say,
       raw: "QOSMaxJobsPerUserLimit",
-      ...(!tooSmall && k >= 1 && k * (a.cap + 1) >= a.limit
-        ? {
-            hint: `Each run takes up to ${plural(a.cap, "running start", "running starts")} plus its coordinating job, so ${numberWords(k)} ${k === 1 ? "run" : "runs"} can fill your ${a.limit}.`,
-          }
-        : {}),
     };
   } else {
     const free = a.limit - running;

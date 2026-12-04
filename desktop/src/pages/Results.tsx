@@ -348,14 +348,11 @@ export function ResultsPage() {
     <div className={kept.asOf !== undefined ? "page lb stale" : "page lb"}>
       <section className="lb-head">
         <PageHeading>Results</PageHeading>
-        {platform === undefined ? null : shows === "offline" ? (
-          <p className="facts">
-            {c.status === "connecting"
-              ? `Connecting to ${inSentence(platform)}…`
-              : `Not connected to ${inSentence(platform)}`}
-          </p>
-        ) : shows === "none" ? (
-          <p className="facts">Nothing ranked yet</p>
+        {/* Not connected, the pill and the note below say it; nothing ranked, the box does. */}
+        {platform === undefined || shows === "none" ? null : shows === "offline" ? (
+          c.status === "connecting" ? (
+            <p className="facts">Connecting to {inSentence(platform)}…</p>
+          ) : null
         ) : shows === "failure" ? (
           <p className="facts">Couldn’t read {which}</p>
         ) : shows === "reading" ? (
@@ -378,7 +375,7 @@ export function ResultsPage() {
       {exporting.outcome}
       {shows === "offline" ? (
         <ShowOnceConnected platform={platform} kind="Results">
-          its runs
+          runs
         </ShowOnceConnected>
       ) : shown !== undefined ? (
         <Shown
@@ -487,16 +484,19 @@ function Facts({
     b !== undefined &&
     b.total < b.ranked;
   const one = runs.length === 1 ? runs[0] : undefined;
-  const words: RunWords = allEarlier
-    ? { before: "Nothing ranked on its current data", run: undefined, after: "" }
-    : b === undefined || b.ranked === 0
-      ? { before: "Nothing ranked yet", run: undefined, after: "" }
+  // Nothing ranked yet: no facts, the box below opens with it.
+  if (!allEarlier && (b === undefined || b.ranked === 0)) {
+    // Kept reads still say how old they are, alone, as Home and Submit run do.
+    return asOf === undefined ? null : <p className="facts">As of {clock(asOf, now)}</p>;
+  }
+  const words: RunWords =
+    allEarlier || b === undefined
+      ? { before: "Nothing ranked on its current data", run: undefined, after: "" }
       : factsWords({
           total: b.total,
           ranked: b.ranked,
           runs: runs.length,
           fitting: runs.filter((r) => inFlight(r.state)).length,
-          shown: b.rows.length,
           filtered,
           run: one === undefined ? undefined : runOf(one),
         });
@@ -757,7 +757,7 @@ const SPREAD_TIP =
   "The median over the parameters of each one’s SD across the Top 10 by Train RMSE, as a share of its bound range. Lower is tighter: the Top 10 agree more.";
 
 /** A live number's, on hover or focus (#370). */
-const LIVE_TIP = "In progress: these change as its starts finish.";
+const LIVE_TIP = "In progress. These change as its starts finish.";
 
 function Table({
   reads,

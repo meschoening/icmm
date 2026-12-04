@@ -155,22 +155,6 @@
 .connect-buttons .btn {
   justify-content: center;
 }
-.then {
-  margin: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  gap: 12px;
-  font-size: 13px;
-}
-.then dt {
-  color: var(--ink-3);
-}
-.then dd {
-  margin: 0;
-  color: var(--ink-2);
-}
 
 /* Platform setup */
 .setup,

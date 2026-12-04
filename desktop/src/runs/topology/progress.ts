@@ -314,7 +314,7 @@ export function progressWords(
       const logged = a.curves.some((c) => c.evaluations.length > 0);
       return !logged && a.causes.length === 1 && a.causes[0].cause === "error"
         ? {
-            lead: `No start logged a point: all ${n} stopped with an error before their first generation.`,
+            lead: `No start logged a point. All ${n} stopped with an error before their first generation.`,
             meta: "",
           }
         : {
@@ -325,18 +325,12 @@ export function progressWords(
     case "queued":
     case "held":
       if (a.queued === a.starts) {
-        return { lead: `Nothing has run yet: all ${n} starts are queued.`, meta: "" };
+        return { lead: `Nothing has run yet. All ${n} starts are queued.`, meta: "" };
       }
-      return {
-        lead: "Nothing has run yet.",
-        meta: "Each start’s best so far draws here once it starts.",
-      };
+      return { lead: "Nothing has run yet.", meta: "" };
     case "next":
     case "waiting":
-      return {
-        lead: "Nothing has run yet.",
-        meta: "Each start’s best so far draws here once it starts.",
-      };
+      return { lead: "Nothing has run yet.", meta: "" };
     case "not fitted":
       return { lead: "Nothing has run yet.", meta: "Resume fits it with the rest of the run." };
     default:

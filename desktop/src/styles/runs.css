@@ -16,9 +16,6 @@
 .runs-head .btn {
   flex-shrink: 0;
 }
-.runs-head .facts .runs-quiet {
-  color: var(--ink-3);
-}
 
 /* The filter and the datasets row */
 .runs-filters {

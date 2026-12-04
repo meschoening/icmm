@@ -58,6 +58,7 @@ import { PageHeading } from "../ui/PageHeading";
 import { PAGE_HEADING_ATTR } from "../ui/pageChangeFocus";
 import type { StateGraph, WireError } from "../wire/types.gen";
 import { ReportFromHere } from "../report/ReportFromHere";
+import { CRUMB } from "../ui/crumbs";
 
 /** What the page shows, read whole: kept as of the connection's end while it's gone. */
 interface Shown {
@@ -179,7 +180,7 @@ export function ComparePage() {
     candidates !== undefined
       ? factsOf(candidates)
       : picks.length === 0
-        ? "Nothing in the selection yet"
+        ? ""
         : `${picks.length} start${picks.length === 1 ? "" : "s"} on ${[
             ...new Set(picks.map((p) => p.dataset.name ?? p.dataset.id)),
           ].join(" and ")}`;
@@ -188,19 +189,20 @@ export function ComparePage() {
   const head = (
     <section className="cmp-head">
       <nav aria-label="Breadcrumb" className="crumbs">
-        <Link to="/results" className="link">
+        <Link to="/results" className="link" activeOptions={CRUMB}>
           Results
         </Link>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">Compare</span>
       </nav>
       <div className="cmp-trow">
         <div className="cmp-ttext">
           <PageHeading>Compare</PageHeading>
-          <p className="facts">
-            {facts}
-            {asOf !== undefined && <> · as of {clock(asOf, now)}</>}
-          </p>
+          {facts !== "" && (
+            <p className="facts">
+              {facts}
+              {asOf !== undefined && <> · as of {clock(asOf, now)}</>}
+            </p>
+          )}
         </div>
         {exporting.button}
       </div>
@@ -242,8 +244,8 @@ export function ComparePage() {
     );
   } else if (platform === undefined || (!live && current === undefined)) {
     body = (
-      <ShowOnceConnected platform={platform} kind="Results">
-        these starts
+      <ShowOnceConnected platform={platform} kind="Results" subject="many">
+        These starts
       </ShowOnceConnected>
     );
   } else if (current === undefined && failure !== undefined) {

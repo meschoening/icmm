@@ -14,7 +14,7 @@ export const plural = (n: number, one: string, many: string) =>
 
 /**
  * What a start writes under the Output folder, its results and logs; mirrors
- * `OUTPUT_SIZE` in `setup/form.ts` ("about 30 KB a start").
+ * `OUTPUT_SIZE` in `setup/form.ts` ("10,000 starts take about 300 MB").
  */
 export const BYTES_PER_START = 30_000;
 

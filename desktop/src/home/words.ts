@@ -1,16 +1,13 @@
 /**
- * What Home says (LaptopMain, #388): its summary line in Runs' counts, a
+ * What Home says (LaptopMain, #388): its summary line of what ended, a
  * running card's lines in Runs' words, and its best-so-far sparkline from
  * the run's **Stretches**.
  */
 import { whole } from "../configs/words";
 import { etaDay, type Eta } from "../runs/detail";
-import { inSentence } from "../setup/form";
-import { durationWords, plural } from "../submit/estimate";
+import { plural } from "../submit/estimate";
 import { clock } from "../ui/clock";
-import type { RunCounts, RunStretches, RunSummary, SavedPlatform } from "../wire/types.gen";
-
-type Platform = Pick<SavedPlatform, "type" | "name">;
+import type { RunStretches, RunSummary } from "../wire/types.gen";
 
 /** The most runs Live shows as cards; the rest are one line (#386). */
 export const LIVE_CARDS = 3;
@@ -31,47 +28,27 @@ export function endedSince(r: Pick<RunSummary, "ended_at">, cutoff: number): boo
 }
 
 /**
- * Home's summary line (#388): "2 running with 32 starts on the cluster ·
- * 1 held · 3 ended since yesterday (1 failed)". The running clause counts
- * the running runs' starts, "on this computer" where it isn't SLURM's; the
- * ended clause, from Runs' list, drops when nothing ended since yesterday,
- * and "Nothing in flight" stands for the first when none is.
+ * Home's summary line: what ended since yesterday, "4 ended since yesterday,
+ * 1 failed, 1 canceled", from Runs' list; `undefined` when nothing did. Live,
+ * directly below, shows what's in flight (#613).
  */
 export function summaryOf(a: {
-  counts: RunCounts;
   /** The runs listed, in flight then ended, the latest end first. */
   runs: RunSummary[];
-  platform: Platform;
-  slurm: boolean;
   now: number;
-}): string {
-  const c = a.counts;
-  const parts: string[] = [];
-  if (c.running > 0) {
-    const starts = a.runs
-      .filter((r) => r.ended_at === null && r.state === "running" && r.canceling === null)
-      .reduce((n, r) => n + r.progress.starts_running, 0);
-    const where = a.slurm ? "the cluster" : inSentence(a.platform);
-    parts.push(`${whole(c.running)} running with ${plural(starts, "start", "starts")} on ${where}`);
-  }
-  if (c.canceling > 0) parts.push(`${whole(c.canceling)} canceling`);
-  if (c.queued > 0) parts.push(`${whole(c.queued)} queued`);
-  if (c.held > 0) parts.push(`${whole(c.held)} held`);
-  if (parts.length === 0) parts.push("Nothing in flight");
+}): string | undefined {
   const cutoff = yesterdayOf(a.now);
   const ended = a.runs.filter((r) => endedSince(r, cutoff));
-  if (ended.length > 0) {
-    const failed = ended.filter((r) => r.state === "failed").length;
-    const canceled = ended.filter((r) => r.state === "canceled").length;
-    const paren = [
-      failed > 0 ? `${whole(failed)} failed` : "",
-      canceled > 0 ? `${whole(canceled)} canceled` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    parts.push(`${whole(ended.length)} ended since yesterday${paren === "" ? "" : ` (${paren})`}`);
-  }
-  return parts.join(" · ");
+  if (ended.length === 0) return undefined;
+  const failed = ended.filter((r) => r.state === "failed").length;
+  const canceled = ended.filter((r) => r.state === "canceled").length;
+  return [
+    `${whole(ended.length)} ended since yesterday`,
+    failed > 0 ? `${whole(failed)} failed` : "",
+    canceled > 0 ? `${whole(canceled)} canceled` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** "16 of 16 starts running"; without the cap, "16 starts running". */
@@ -82,27 +59,22 @@ export function runningLine(p: RunSummary["progress"], cap: number | undefined):
 }
 
 /**
- * A running card's ETA, as Runs has it: "ETA Fri, Aug 21, 6:40 AM · 8 d 21 h
- * left"; while stale, the one read when the connection went (`asOf`), with
- * no "left", which would count from now: "ETA Fri, Aug 21, 6:40 AM · as of
- * 10:41 AM" (#399, HF11). Submit's estimate is marked, "ETA about Fri, Aug
- * 21, Submit's estimate", until its first starts report their pace (#542); with
- * neither, before a topology ends, "ETA once its first starts report their
- * pace"; `undefined` while it's read.
+ * A running card's ETA, the date alone: "ETA Fri, Aug 21, 6:40 AM", also while
+ * stale, since the line above the cards says as of when (#613). Submit's
+ * estimate is marked, "ETA about Fri, Aug 21, Submit's estimate", until its
+ * first starts report their pace (#542); with neither, before a topology ends,
+ * "ETA once its first starts report their pace"; `undefined` while it's read.
  */
 export function etaLine(
   eta: Eta | undefined,
   p: RunSummary["progress"],
   now: number,
-  asOf?: number,
 ): string | undefined {
   if (eta !== undefined) {
-    const asOfWords = asOf === undefined ? "" : ` · as of ${clock(asOf, now)}`;
     // Before its first starts report their pace, Submit's estimate, to the day (#542).
-    if (eta.estimate) return `ETA about ${etaDay(eta.at, now)}, Submit’s estimate${asOfWords}`;
-    return asOf === undefined
-      ? `ETA ${clock(eta.at, now)} · ${durationWords(Math.max(0, (eta.at - now) / 1000))} left`
-      : `ETA ${clock(eta.at, now)}${asOfWords}`;
+    return eta.estimate
+      ? `ETA about ${etaDay(eta.at, now)}, Submit’s estimate`
+      : `ETA ${clock(eta.at, now)}`;
   }
   return p.topologies_complete + p.topologies_failed === 0
     ? "ETA once its first starts report their pace"

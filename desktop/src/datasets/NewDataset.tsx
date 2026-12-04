@@ -52,7 +52,7 @@ import { ReviewStep, type Taken } from "./ReviewStep";
 import { SheetsStep } from "./SheetsStep";
 import { SourceStep, type ReadFailure } from "./SourceStep";
 import { StepRail } from "./StepRail";
-import { STEPS, protocolsStatus, type StepId } from "./words";
+import { protocolsStatus, type StepId } from "./words";
 
 /** Where `tauri://drag-drop` tells of files dropped on the window, with their paths. */
 const DROP = "tauri://drag-drop";
@@ -295,7 +295,6 @@ export function NewDatasetPage() {
     };
   }, [onSource, read]);
 
-  const index = STEPS.findIndex((s) => s.id === step);
   const go = (to: StepId) => {
     setStep(to);
     // The new step's heading takes focus, as a page change does (old ADR-0028).
@@ -482,7 +481,7 @@ export function NewDatasetPage() {
       </>
     );
   }
-  const shared = { platform, step: index + 1, discard, saving };
+  const shared = { platform, discard, saving };
   const protocolNames = forms.map((f) => f.name);
 
   return (
@@ -511,7 +510,6 @@ export function NewDatasetPage() {
             read={read}
             name={name}
             proposed={typed === null && proposed !== base ? base : null}
-            typed={typed !== null}
             setName={setTyped}
             datasets={datasets.data}
             nameCheck={
@@ -566,7 +564,6 @@ export function NewDatasetPage() {
         {step === "review" && book !== null && draft !== null && (
           <ReviewStep
             {...shared}
-            book={book}
             name={name}
             setName={setTyped}
             taken={taken}

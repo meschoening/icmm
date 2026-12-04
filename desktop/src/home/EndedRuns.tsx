@@ -82,10 +82,7 @@ export function EndedRuns({
         )}
       </div>
       {runs.length === 0 ? (
-        <p className="hm-none">
-          No run has ended yet. Each one shows here when it ends, with a chart of its best start’s
-          fit.
-        </p>
+        <p className="hm-none">No run has ended yet.</p>
       ) : (
         <div className="hm-cards">
           {runs.map((r) => (
@@ -181,7 +178,6 @@ function EndedCard({
           <Glance run={r} best={r.best} />
         ) : (
           <div className="hm-why">
-            <span className="label">{r.state === "failed" ? "Why it failed" : "Why it ended"}</span>
             {why !== undefined && (
               <p>
                 <Whole text={why} />
@@ -272,9 +268,14 @@ function EndedCard({
             best on {ds}
           </Link>
         )}
-        {compared !== undefined && !compared.best && compared.word !== "—" && (
+        {compared?.percent !== undefined && (
+          // Runs says "4.6 % higher" under Vs dataset best; a card has no heading (#624).
           <span className="hm-cmp">
-            {above === undefined ? compared.word : <TipWord tip={above}>{compared.word}</TipWord>}
+            {above === undefined ? (
+              `${compared.percent} above best`
+            ) : (
+              <TipWord tip={above}>{compared.percent} above best</TipWord>
+            )}
           </span>
         )}
         {ranked && r.state === "completed" && r.dataset.earlier && !r.dataset.deleted && (
@@ -401,7 +402,7 @@ function Glance({ run: r, best }: { run: RunSummary; best: RunBest }) {
           to="/runs/$id/$topology/$start"
           params={params}
           className="row-link hm-plot"
-          aria-label={`${protocol.name}, the first protocol, as ${top} fits it: opens its page`}
+          aria-label={`${protocol.name}, the first protocol, as ${top} fits it. Opens its page.`}
         >
           {head}
           <span className="sp-plot hm-chart">

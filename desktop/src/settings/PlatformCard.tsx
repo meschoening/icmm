@@ -23,14 +23,13 @@ import { grayProps } from "../ui/gray";
 import type { SavedPlatform, WireError } from "../wire/types.gen";
 import { failureOf, usePlatformCommands, usePlatforms } from "./commands";
 import { actionId, editId, headingId } from "./ids";
-import { LaunchTag } from "./launch";
 import { useShownPath } from "../ui/paths";
 
 /** How a platform is reached, and where its data is. */
 export function Where({ p }: { p: SavedPlatform }) {
   const shown = useShownPath(p);
   const data = <span className="mono ink-2">{shown(p.data_folder)}</span>;
-  if (p.type === "local") return <>Runs here, with no SSH or queue · data in {data}</>;
+  if (p.type === "local") return <>data in {data}</>;
   const port = p.port === 22 ? "" : `:${p.port}`;
   return (
     <>
@@ -85,8 +84,6 @@ export interface PlatformCardProps {
   platform: SavedPlatform;
   /** Its connection when it's the Active platform. */
   connection: Connection | undefined;
-  /** ICMM connects to it when it opens: the auto-connects tag. */
-  launch?: boolean;
   onEdit: () => void;
   onConnect: () => void;
   onDisconnect: () => void;
@@ -97,11 +94,6 @@ export interface PlatformCardProps {
   primary?: boolean;
   /** First launch's Edit and the connection's action; `false` hides both once step 1 is done. */
   actions?: boolean;
-  /**
-   * "Its runs keep going." under Disconnect and Stop reconnecting; First
-   * launch leaves it out, since setup comes before any run.
-   */
-  keepGoing?: boolean;
   /** What First launch shows under the connection: Platform setup, or its summary. */
   children?: ReactNode;
   className?: string;
@@ -110,7 +102,6 @@ export interface PlatformCardProps {
 export function PlatformCard({
   platform: p,
   connection,
-  launch = false,
   onEdit,
   onConnect,
   onDisconnect,
@@ -118,7 +109,6 @@ export function PlatformCard({
   onUseThisComputer,
   primary = false,
   actions = true,
-  keepGoing = true,
   children,
   className,
 }: PlatformCardProps) {
@@ -151,47 +141,41 @@ export function PlatformCard({
     >
       <div className="platform-top">
         <div className="platform-facts">
-          <div className="platform-name">
-            <h3 id={headingId(p.id)} ref={heading} tabIndex={-1}>
-              {p.name}
-            </h3>
-            {launch && <LaunchTag />}
-          </div>
+          <h3 id={headingId(p.id)} ref={heading} tabIndex={-1}>
+            {p.name}
+          </h3>
           <div className="platform-where">
             <Where p={p} />
           </div>
           <StatusLine line={view.status} live={connection !== undefined} />
         </div>
         {actions && (
-          <div className="platform-side">
-            <div className="platform-actions">
+          <div className="platform-actions">
+            <button
+              type="button"
+              className="btn btn-sm"
+              id={editId(p.id)}
+              aria-label={`Edit ${p.name}`}
+              onClick={onEdit}
+            >
+              Edit
+            </button>
+            {view.action !== null && (
               <button
                 type="button"
-                className="btn btn-sm"
-                id={editId(p.id)}
-                aria-label={`Edit ${p.name}`}
-                onClick={onEdit}
+                className={
+                  primary && view.action === "Connect" ? "btn btn-sm btn-primary" : "btn btn-sm"
+                }
+                id={actionId(p.id)}
+                {...grayProps(connecting && view.action === "Connect")}
+                onClick={() => {
+                  if (view.action !== "Connect") onDisconnect();
+                  else if (!connecting) onConnect();
+                }}
               >
-                Edit
+                {view.action}
               </button>
-              {view.action !== null && (
-                <button
-                  type="button"
-                  className={
-                    primary && view.action === "Connect" ? "btn btn-sm btn-primary" : "btn btn-sm"
-                  }
-                  id={actionId(p.id)}
-                  {...grayProps(connecting && view.action === "Connect")}
-                  onClick={() => {
-                    if (view.action !== "Connect") onDisconnect();
-                    else if (!connecting) onConnect();
-                  }}
-                >
-                  {view.action}
-                </button>
-              )}
-            </div>
-            {keepGoing && view.keepGoing && <p className="hint">Its runs keep going.</p>}
+            )}
           </div>
         )}
       </div>

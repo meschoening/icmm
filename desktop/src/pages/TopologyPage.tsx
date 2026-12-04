@@ -107,6 +107,7 @@ import type {
   UnreadableProblem,
   WireError,
 } from "../wire/types.gen";
+import { CRUMB } from "../ui/crumbs";
 
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
@@ -241,8 +242,8 @@ export function TopologyPage() {
   if (platform === undefined || (!canAsk(c) && shown === undefined)) {
     return (
       <Frame name={name} run={undefined}>
-        <ShowOnceConnected platform={platform} kind="Runs" one>
-          this topology
+        <ShowOnceConnected platform={platform} kind="Runs" subject="one">
+          This topology
         </ShowOnceConnected>
       </Frame>
     );
@@ -277,25 +278,27 @@ export function TopologyPage() {
   );
 }
 
-/** The crumb: "Runs / #214 herg-wt-11state / #214/T12.3"; the run's own link once it's read. */
-function Crumbs({ name, run }: { name: string; run: Pick<Run, "id" | "config"> | undefined }) {
+/** The crumb: "Runs / #214 herg-wt-11state /"; the run's own link once it's read. */
+function Crumbs({ run }: { run: Pick<Run, "id" | "config"> | undefined }) {
   return (
     <nav aria-label="Breadcrumb" className="crumbs">
-      <Link to="/runs" className="link">
+      <Link to="/runs" className="link" activeOptions={CRUMB}>
         Runs
       </Link>
       <span aria-hidden="true">/</span>
       {run !== undefined && (
         <>
-          <Link to="/runs/$id" params={{ id: String(run.id) }} className="link">
+          <Link
+            to="/runs/$id"
+            params={{ id: String(run.id) }}
+            className="link"
+            activeOptions={CRUMB}
+          >
             <span className="mono">#{run.id}</span> {run.config.name}
           </Link>
           <span aria-hidden="true">/</span>
         </>
       )}
-      <span className="mono" aria-current="page">
-        {name}
-      </span>
     </nav>
   );
 }
@@ -326,7 +329,7 @@ function Frame({
   return (
     <div className="page topo-page">
       <section className="topo-head">
-        <Crumbs name={name} run={run} />
+        <Crumbs run={run} />
         <Title name={name} />
         <div className="topo-wait">{children}</div>
       </section>
@@ -355,7 +358,7 @@ function NotHere({ name, platform }: { name: string; platform: Platform }) {
 
 /** A line's parts, its numbers in mono. */
 /** A fitting topology's live numbers, on hover (#373). */
-const LIVE_TIP = "Still fitting: these change as its starts finish.";
+const LIVE_TIP = "Still fitting. These change as its starts finish.";
 
 function Said({ parts }: { parts: Part[] }) {
   return (
@@ -444,7 +447,7 @@ function Shown({
   return (
     <div className={asOf === undefined ? "page topo-page" : "page topo-page stale"}>
       <section className="topo-head">
-        <Crumbs name={name} run={run} />
+        <Crumbs run={run} />
         <div className="topo-header">
           <Structure run={run} topology={t} graph={reads.graph} name={name} />
           <div className="topo-headtext">
@@ -794,10 +797,7 @@ function Ended({
     <div className="topo-ended">
       <div className="topo-h">
         <h2 className="label">Where the finished starts ended</h2>
-        <span className="topo-hint">
-          final train RMSE of each finished start · one dot per start · log scale
-          {shown && " · select one to open it"}
-        </span>
+        <span className="topo-hint">one dot per start · log scale</span>
       </div>
       {shown ? (
         <EndedChart
@@ -812,7 +812,7 @@ function Ended({
       ) : (
         <div className="chart-empty topo-empty">
           <p>{empty.dist}</p>
-          <p className="meta">{empty.distMeta}</p>
+          {empty.distMeta !== "" && <p className="meta">{empty.distMeta}</p>}
         </div>
       )}
     </div>
@@ -879,16 +879,6 @@ function EndedChart({
             {l.t}
           </span>
         ))}
-      </div>
-      <div className="topo-dotkey" aria-hidden="true">
-        <span>
-          <span className="topo-dot near" />
-          within 1 % of best
-        </span>
-        <span>
-          <span className="topo-dot" />
-          further from best
-        </span>
       </div>
       <dl className="topo-buckets">
         <dt className="th">Within 1 %</dt>

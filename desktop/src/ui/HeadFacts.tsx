@@ -6,10 +6,11 @@ import type { ReactNode } from "react";
  * head holds its height and its buttons stay put. `action` sits at its end
  * (Home's Try again once it's slow).
  *
- * Every list page (Home, Datasets, Configs, Runs, Results) and Edit config
- * always draws its facts line: the facts, or this, or the state in its own
- * short words ("Couldn’t read the configs", "Not connected to McKelvey HPC",
- * "None on McKelvey HPC yet") as a plain `p.facts`.
+ * A list page (Home, Datasets, Configs, Runs, Results) and Edit config draw
+ * their facts line as the facts, or this, or the state in its own short
+ * words ("Couldn’t read the configs", "None on McKelvey HPC yet") as a plain
+ * `p.facts`; not connected, the header's pill and the note below say it, so
+ * there's no line.
  */
 export function ReadingFacts({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (

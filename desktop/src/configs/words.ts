@@ -94,8 +94,6 @@ export function generationsOf(budget: number, population: number): number | null
   return Math.ceil(budget / population);
 }
 
-export const generationWords = (n: number) => (n === 1 ? "generation" : "generations");
-
 /** A voltage with its sign, as the boards write a midpoint: "+80", "−60", "0". */
 const signed = (mV: number) => (mV > 0 ? `+${mV}` : mV < 0 ? minus(String(mV)) : "0");
 

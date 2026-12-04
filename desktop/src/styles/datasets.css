@@ -167,14 +167,6 @@
   font-size: 14px;
   color: var(--ink-3);
 }
-.ds-foot {
-  margin: 16px 0 0;
-  padding: 0 12px;
-  max-width: 820px;
-  font-size: 14px;
-  color: var(--ink-3);
-  text-wrap: pretty;
-}
 .ds-offline {
   margin: 0;
   padding: 14px 16px;
@@ -728,19 +720,11 @@
   margin: 0 0 6px;
 }
 .dd-change-row {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr);
-  gap: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   padding: 6px 0;
-}
-.dd-change-row .btn {
-  justify-self: start;
-}
-.dd-change-says {
-  font-size: 14px;
-  color: var(--ink-3);
-  text-wrap: pretty;
 }
 
 /* A change that asks first, in place: Remove… across its protocol, Delete dataset… here */

@@ -9,7 +9,6 @@ import type {
   ConfigDataset,
   ConfigSummary,
   DatasetContent,
-  DatasetSummary,
   PlatformSettingsResult,
   RunTiming,
   SavedConfig,
@@ -48,8 +47,6 @@ export interface Seen extends Reads {
   timings: RunTiming[] | undefined;
   /** The dataset's current revision, read only when no finished start can say the time. */
   content: DatasetContent | undefined;
-  /** The dataset as Datasets lists it, for the points a run fits. */
-  summary: DatasetSummary | undefined;
 }
 
 /** `SubmitConfig`, with what the card shows of each. */
@@ -86,7 +83,3 @@ export function shownOf(r: Reads): Shown {
 /** Whether `shown` is a view worth keeping once the connection goes away. */
 export const settled = (s: Shown): boolean =>
   s.kind === "none" || s.kind === "not_found" || s.kind === "unreadable" || s.kind === "ready";
-
-/** The config's name, where it is known. */
-export const nameOf = (s: Shown): string | undefined =>
-  s.kind === "none" || s.kind === "not_found" ? undefined : s.name;

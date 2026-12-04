@@ -6,6 +6,8 @@
  * they've read their name (`useOpened`). The palette shows them on its empty
  * query, worded from its index; a recent topology or start takes the read its
  * page keeps, read as the palette opens like the index, never while it's open.
+ * A record that lands brings the list kept here up to it, open or closed, so
+ * ⌘K opens over the list as it is on disk (#611).
  */
 import {
   useQueries,
@@ -17,21 +19,25 @@ import {
 import { useEffect } from "react";
 import { canAsk, platformOf } from "../../setup/queries";
 import { commands } from "../../wire/api.gen";
-import type { OpenedPage, Start, Topology } from "../../wire/types.gen";
+import type { OpenedPage, RecentlyOpened, Start, Topology } from "../../wire/types.gen";
 import { getConnection, useConnection } from "../connection";
 import { startKey, topologyKey } from "./reads";
 import { pageKey, type RecentRead } from "./search";
 
 export const recentsKey = (platform: string) => ["desktop", "recently_opened", platform];
 
+/** How many pages a platform keeps, as `recently_opened.rs` keeps them. */
+const KEPT = 5;
+
+const readRecents = (platform: string) => ({
+  queryKey: recentsKey(platform),
+  queryFn: () => commands.recently_opened({ platform_id: platform }),
+});
+
 /** The pages last opened on the Active platform, newest first; `undefined` until read. */
 export function useRecentlyOpened(): OpenedPage[] | undefined {
   const platform = platformOf(useConnection());
-  return useQuery({
-    queryKey: recentsKey(platform),
-    queryFn: () => commands.recently_opened({ platform_id: platform }),
-    enabled: platform !== "",
-  }).data?.pages;
+  return useQuery({ ...readRecents(platform), enabled: platform !== "" }).data?.pages;
 }
 
 /**
@@ -55,9 +61,28 @@ export function recordOpened(client: QueryClient, page: OpenedPage): void {
   const platform = platformOf(getConnection());
   if (platform === "") return;
   commands.record_opened({ platform_id: platform, page }).then(
-    () => void client.invalidateQueries({ queryKey: recentsKey(platform) }),
+    () => void recorded(client, platform, page),
     () => undefined,
   );
+}
+
+/**
+ * Brings the kept Recently opened of `platform` up to `page`'s record, as `record_opened` wrote
+ * it: `page` first, without its earlier opening, at most 5. Nothing kept, or what's kept due to
+ * be read again, it reads the list instead, so ⌘K never opens over an old one.
+ */
+async function recorded(client: QueryClient, platform: string, page: OpenedPage): Promise<void> {
+  const key = recentsKey(platform);
+  // A read under way may have started before the record landed.
+  await client.cancelQueries({ queryKey: key });
+  const kept = client.getQueryState<RecentlyOpened>(key);
+  if (kept?.data === undefined || kept.isInvalidated) {
+    await client.prefetchQuery(readRecents(platform));
+    return;
+  }
+  const same = pageKey(page);
+  const pages = [page, ...kept.data.pages.filter((p) => pageKey(p) !== same)];
+  client.setQueryData<RecentlyOpened>(key, { pages: pages.slice(0, KEPT) });
 }
 
 type Ref = { run: number; graph: number; openState: number };

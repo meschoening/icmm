@@ -21,9 +21,7 @@ export function Exported({
       <p>
         Exported {shown.name} to <span className="mono">{file}</span> in {folder}.
         <span className="hint">
-          It holds this revision: <span className="n">{shown.protocols}</span>{" "}
-          {shown.protocols === 1 ? "protocol" : "protocols"}, with their validation points,
-          interpolation and weights. Import on Datasets reads it, on any platform.
+          It holds this revision. Import on Datasets reads it, on any platform.
         </span>
         {failed !== undefined && <span className="err">{failed}</span>}
       </p>

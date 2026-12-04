@@ -357,16 +357,6 @@
   line-height: 1.45;
   color: var(--ink-3);
 }
-.rd-cap .link {
-  color: var(--ink-3);
-}
-/* The left column's last line while the run goes on: 10 px under the cap line (#322). */
-.rd-keep {
-  margin-top: 6px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-2);
-}
 .rd-say {
   display: flex;
   flex-direction: column;

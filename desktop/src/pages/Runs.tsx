@@ -200,9 +200,7 @@ export function RunsPage() {
               <p className="facts">Couldn’t read the runs</p>
             ) : shows === "reading" ? (
               <ReadingFacts>Reading the runs on {inSentence(platform)}…</ReadingFacts>
-            ) : (
-              <p className="facts">Not connected to {inSentence(platform)}</p>
-            )}
+            ) : null}
           </div>
           <Link to="/runs/submit" className="btn btn-primary">
             <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -238,7 +236,7 @@ export function RunsPage() {
       </section>
       {platform === undefined || shows === "offline" ? (
         <ShowOnceConnected platform={platform} kind="Runs">
-          its runs
+          runs
         </ShowOnceConnected>
       ) : shows === "list" ? (
         empty ? (
@@ -299,7 +297,10 @@ function useSettled(value: string): string {
   return settled;
 }
 
-/** "2 running · 1 held · 14 ended since Sat, Aug 8 (5 failed · 1 canceled)", and when, not connected. */
+/**
+ * "14 ended since Sat, Aug 8, 5 failed, 1 canceled", and while kept from an
+ * earlier read, as of when; neither, no line (#624).
+ */
 function Facts({
   overview,
   now,
@@ -310,14 +311,15 @@ function Facts({
   asOf: number | undefined;
 }) {
   const f = factsOf(overview.counts, now);
-  return (
-    <p className="facts">
-      {f.live} · <span className="n">{f.ended.toLocaleString("en-US")}</span> ended
-      {f.since !== undefined && <> since {f.since}</>}
-      {f.paren !== "" && <span className="runs-quiet"> ({f.paren})</span>}
-      {asOf !== undefined && <> · as of {clock(asOf, now)}</>}
-    </p>
-  );
+  if (f !== undefined) {
+    return (
+      <p className="facts">
+        {f}
+        {asOf !== undefined && <> · as of {clock(asOf, now)}</>}
+      </p>
+    );
+  }
+  return asOf === undefined ? null : <p className="facts">As of {clock(asOf, now)}</p>;
 }
 
 /** All datasets, then each dataset with runs and how many, as buttons; a deleted one isn't one. */
@@ -494,7 +496,7 @@ function Lists({
                 <span
                   className="th runs-h-num"
                   role="columnheader"
-                  title="Time it spent fitting: not its wait to begin, or time stopped"
+                  title="Time it spent fitting, without its wait to begin or time stopped"
                 >
                   Duration
                 </span>
@@ -800,7 +802,7 @@ function EndedRow({
       <span className="runs-act" role="cell">
         {r.state === "completed" && (
           <Link to="/results" search={{ dataset: r.dataset.id, run: r.id }} className="link act">
-            Results →
+            Results
           </Link>
         )}
         {(r.state === "failed" || r.state === "canceled") && (

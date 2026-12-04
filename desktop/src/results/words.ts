@@ -23,18 +23,17 @@ export function groupName(g: RankingGroup, now: number): string {
 }
 
 /**
- * "139 ranked topologies from 5 runs · 1 still fitting · 100 shown", or with
- * a filter on, "38 of 139 ranked topologies match · …". Still fitting counts
- * the runs in flight. When every row is one run's, it names `run` once, as
- * Run detail's link (RF01): "41 ranked topologies from #206 nav15-wt-8state ·
- * still fitting · 41 shown".
+ * "139 ranked topologies from 5 runs · 1 still fitting", or with a filter on,
+ * "38 of 139 ranked topologies match · …". Still fitting counts the runs in
+ * flight. When every row is one run's, it names `run` once, as Run detail's
+ * link (RF01): "41 ranked topologies from #206 nav15-wt-8state · still
+ * fitting". How many rows show is the table's foot's to say (`footShown`).
  */
 export function factsWords({
   total,
   ranked,
   runs,
   fitting,
-  shown,
   filtered = false,
   run,
 }: {
@@ -42,7 +41,6 @@ export function factsWords({
   ranked: number;
   runs: number;
   fitting: number;
-  shown: number;
   filtered?: boolean;
   /** The one run every row is from. */
   run?: { id: number; name: string };
@@ -53,12 +51,12 @@ export function factsWords({
     : topologies;
   const fittingWords =
     fitting === 0 ? undefined : run !== undefined ? "still fitting" : `${n(fitting)} still fitting`;
-  const tail = [fittingWords, `${n(shown)} shown`].filter((x) => x !== undefined).join(" · ");
+  const tail = fittingWords === undefined ? "" : ` · ${fittingWords}`;
   if (run !== undefined) {
-    return { before: `${head}${filtered ? ", from " : " from "}`, run, after: ` · ${tail}` };
+    return { before: `${head}${filtered ? ", from " : " from "}`, run, after: tail };
   }
   const from = filtered ? head : `${head} from ${count(runs, "run", "runs")}`;
-  return { before: `${from} · ${tail}`, run: undefined, after: "" };
+  return { before: `${from}${tail}`, run: undefined, after: "" };
 }
 
 /** The page's size: what Show more adds. */
@@ -136,17 +134,17 @@ export function groupNote(g: RankingGroups, shown: RankingGroup, now: number): s
 
 /**
  * On Current, the line under Data when earlier data have runs (RF05):
- * "herg-wt’s earlier data have 2 runs, ranked on their own: pick them in Data."
+ * "herg-wt’s earlier data have 2 runs, ranked on their own. Pick them in Data."
  */
 export function earlierLine(g: RankingGroups, shown: RankingGroup): string | undefined {
   if (!shown.current) return undefined;
   const runs = g.groups.reduce((sum, x) => sum + (x.current ? 0 : x.runs.length), 0);
   if (runs === 0) return undefined;
-  return `${datasetCalled(g)}’s earlier data have ${count(runs, "run", "runs")}, ranked on their own: pick them in Data.`;
+  return `${datasetCalled(g)}’s earlier data have ${count(runs, "run", "runs")}, ranked on their own. Pick them in Data.`;
 }
 
 /** The note under Dataset and Data without validation points (RF04). */
-export const NO_VALIDATION_NOTE = "No validation points: ranked by the Best start’s Train RMSE.";
+export const NO_VALIDATION_NOTE = "No validation points, so ranked by the Best start’s Train RMSE.";
 
 export interface RunWords {
   /** The sentence before the run, its link, and after. */
@@ -192,7 +190,7 @@ export function emptyWords(dataset: string, latest: Run | undefined): RunWords &
   const first = p.topologies_complete + p.topologies_failed === 0;
   const after =
     latest.state === "running"
-      ? ` is fitting${first ? " its first topology" : ""}: ${n(running)} of its starts ${running === 1 ? "is" : "are"} running and none has finished.`
+      ? ` is fitting${first ? " its first topology" : ""}. ${n(running)} of its starts ${running === 1 ? "is" : "are"} running and none has finished.`
       : ` is ${latest.state}, and none of its starts has finished.`;
   return { lead, before: `${rule} `, run: { id: latest.id, name: latest.config.name }, after };
 }

@@ -78,7 +78,6 @@ export function LocalFormCard({
           Edit This computer
         </h3>
         {connection !== undefined && <FormStatus connection={connection} kind="local" />}
-        <p className="hint">Built in, so it’s always here. Only its data folder can change.</p>
       </div>
       <form
         className="local-form"

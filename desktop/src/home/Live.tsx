@@ -11,7 +11,7 @@ import { cancelingWhat, firstDueOf, runEtasOf, type Eta } from "../runs/detail";
 import { useRunStretches } from "../runs/detailQueries";
 import { barOf, againLine, rmse, topologiesLine, topologyName, waitingOf } from "../runs/words";
 import { runGlyph } from "../submit/words";
-import { plural, startOverheadS } from "../submit/estimate";
+import { startOverheadS } from "../submit/estimate";
 import { useShownPath } from "../ui/paths";
 import { LiveN } from "../ui/LiveN";
 import { HoverWord } from "../ui/TipWord";
@@ -25,7 +25,7 @@ import { etaLine, LIVE_CARDS, runningLine, sparkOf, SPARK_H, SPARK_W } from "./w
 type Platform = Pick<SavedPlatform, "type" | "name">;
 
 /** A running card's best on hover: it's live (#373). */
-export const BEST_TIP = "In progress: these change as its starts finish.";
+export const BEST_TIP = "In progress. These change as its starts finish.";
 
 const pct = (x: number) => `${(Math.max(0, Math.min(1, x)) * 100).toFixed(2)}%`;
 
@@ -101,7 +101,7 @@ export function Live({
         </Link>
       </div>
       {cards.length === 0 && (
-        <p className="home-none">Nothing in flight. A run you submit shows here while it fits.</p>
+        <p className="home-none">Nothing in flight.</p>
       )}
       {cards.map((r) =>
         r.canceling !== null ? (
@@ -113,7 +113,6 @@ export function Live({
             say={cancelingWhat(r, { platform, slurm, queued: undefined })}
             raw={undefined}
             since={`canceling since ${clock(Date.parse(r.canceling), now)}`}
-            now={now}
           />
         ) : r.state === "running" ? (
           <RunningCard
@@ -134,7 +133,6 @@ export function Live({
             word={r.state}
             glyph={runGlyph(r.state)}
             {...waitingOf(r, around, now)}
-            now={now}
           />
         ),
       )}
@@ -168,18 +166,10 @@ export function Live({
 }
 
 /**
- * "herg-wt · earlier data · 11 states · submitted Sat, Aug 8, 5:58 AM", after the run's word;
+ * "herg-wt · earlier data · 11 states", after the run's word;
  * "earlier data" opens `earlier`, which the card names (#398).
  */
-function Facts({
-  run: r,
-  earlier,
-  now,
-}: {
-  run: RunSummary;
-  earlier: Tooltip | undefined;
-  now: number;
-}) {
+function Facts({ run: r, earlier }: { run: RunSummary; earlier: Tooltip | undefined }) {
   return (
     <>
       {" "}
@@ -196,8 +186,7 @@ function Facts({
           · <span className="qual-e">deleted</span>
         </>
       )}{" "}
-      · <span className="n">{r.num_states}</span> states · submitted{" "}
-      {clock(Date.parse(r.submitted_at), now)}
+      · <span className="n">{r.num_states}</span> states
     </>
   );
 }
@@ -234,7 +223,7 @@ function RunningCard({
   const bar = barOf(p);
   const best = r.best;
   const value = best === null ? null : (best.val_rmse ?? best.train_rmse);
-  const eta_ = etaLine(eta, p, now, asOf);
+  const eta_ = etaLine(eta, p, now);
   const earlier = useEarlierTip(r.dataset);
   return (
     <Link
@@ -250,7 +239,7 @@ function RunningCard({
             <span className={runGlyph(r.state)} aria-hidden="true" />
             <span>
               <span className="home-word">running</span>
-              <Facts run={r} earlier={earlier} now={now} />
+              <Facts run={r} earlier={earlier} />
             </span>
           </span>
         </span>
@@ -321,15 +310,9 @@ function Sparkline({
       ? undefined
       : sparkOf(stretches, { began: start, stop, validation: r.validation });
   if (spark === undefined) return null;
-  // One value is a flat line, which reads as stuck: it says how far it's got instead (#399, HF06).
-  if (spark.values < 2) {
-    const done = r.progress.topologies_complete;
-    return done > 0 ? (
-      <span className="home-meta home-right home-sofar">
-        {plural(done, "topology", "topologies")} so far
-      </span>
-    ) : null;
-  }
+  // One value is a flat line, which reads as stuck, and the card already counts its
+  // topologies (#399, HF06; #613).
+  if (spark.values < 2) return null;
   return (
     <>
       <svg
@@ -362,7 +345,6 @@ function WaitingCard({
   say,
   raw,
   since,
-  now,
 }: {
   run: RunSummary;
   word: string;
@@ -370,7 +352,6 @@ function WaitingCard({
   say: string;
   raw: string | undefined;
   since: string;
-  now: number;
 }) {
   const earlier = useEarlierTip(r.dataset);
   return (
@@ -385,7 +366,7 @@ function WaitingCard({
         <span className={glyph} aria-hidden="true" />
         <span>
           <span className="home-word">{word}</span>
-          <Facts run={r} earlier={earlier} now={now} />
+          <Facts run={r} earlier={earlier} />
         </span>
       </span>
       <span className="home-say">{say}</span>

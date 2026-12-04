@@ -13,7 +13,7 @@ import { runGlyph } from "../../submit/words";
 import { useTooltip } from "../../ui/Tooltip";
 import type { RunsDataset, RunSummary } from "../../wire/types.gen";
 
-/** " · 8 runs (4 on earlier data) · best val 0.0393 (#211)", or " · no runs yet". */
+/** " · 8 runs, 4 on earlier data · best val 0.0393 from #211", or " · no runs yet". */
 export function RunsFact({ runs }: { runs: RunsDataset | undefined }) {
   if (runs === undefined || runs.runs === 0) return <> · no runs yet</>;
   const best = runs.best_val ?? runs.best_train;
@@ -34,7 +34,7 @@ export function RunsFact({ runs }: { runs: RunsDataset | undefined }) {
         {runs.runs === 1 ? "run" : "runs"}
       </a>
       {runs.runs_earlier > 0 && runs.runs_earlier < runs.runs && (
-        <> ({runs.runs_earlier.toLocaleString("en-US")} on earlier data)</>
+        <>, {runs.runs_earlier.toLocaleString("en-US")} on earlier data</>
       )}
       {best !== null && (
         <>
@@ -43,7 +43,7 @@ export function RunsFact({ runs }: { runs: RunsDataset | undefined }) {
           <Link to="/results" search={{ dataset: runs.id }} className="best-v mono">
             {rmse(best.rmse)}
           </Link>{" "}
-          <span className="mono">(#{best.run})</span>
+          from <span className="mono">#{best.run}</span>
         </>
       )}
     </>

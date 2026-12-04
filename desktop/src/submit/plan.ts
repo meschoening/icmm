@@ -1,9 +1,8 @@
 /**
- * What Submit run's tiles, rows and stages say (LaptopSubmitRun): the work, its
- * time and where that comes from, what it writes, when it begins, and what
- * happens after it's submitted. Pure, so each state (still timing, couldn't
- * time, past the time limit, short of space, not connected) can be tested
- * without a platform. Nothing here divides by a count that may be missing: no
+ * What Submit run's tiles and rows say (LaptopSubmitRun): the work, its time
+ * and where that comes from, what it writes, and when it begins. Pure, so each
+ * state (still timing, couldn't time, past the time limit, short of space, not
+ * connected) can be tested without a platform. Nothing here divides by a count that may be missing: no
  * evaluations, no time per evaluation or no starts say "no estimate", never a
  * NaN or a "1 m".
  */
@@ -12,7 +11,6 @@ import { inSentence } from "../setup/form";
 import { upTo } from "../setup/units";
 import type {
   ConfigCheck,
-  DatasetSummary,
   FolderChecks,
   JobDefaults,
   Run,
@@ -21,7 +19,6 @@ import type {
   SavedConfig,
   SavedPlatform,
   SearchSettings,
-  WhichTopologies,
 } from "../wire/types.gen";
 import {
   BYTES_PER_START,
@@ -665,88 +662,4 @@ export function etaDueOf(
       )
       .map((r) => r.id),
   );
-}
-
-// ── what happens after it's submitted ────────────────────────────────────────────────────────
-
-/** A stage and what happens in it. */
-export type Stage = [name: string, what: string];
-
-/** The dataset's points as the datasets list counts them; `undefined` where it can't say. */
-export interface Points {
-  train: number;
-  validation: number;
-}
-
-export function stagesOf(a: {
-  platform: Platform;
-  slurm: boolean;
-  /** The partition jobs go to; `null` for the cluster's default. */
-  partition: string | null;
-  cap: number;
-  which: WhichTopologies;
-  states: number | null;
-  /** Every topology with that many states, from the engine's count. */
-  all: number | undefined;
-  work: Work | undefined;
-  dataset: string;
-  points: Points | undefined;
-}): Stage[] {
-  const states = a.states === null ? "its states" : plural(a.states, "state", "states");
-  const of = a.all === undefined ? "" : `${whole(a.all)} `;
-  let topologies: string;
-  switch (a.which.kind) {
-    case "sample":
-      topologies = `Draws ${whole(a.which.count)} of the ${of}topologies with ${states}`;
-      break;
-    case "all":
-      topologies = `Fits all ${of}topologies with ${states}`;
-      break;
-    case "ids":
-      topologies =
-        a.work === undefined
-          ? `Fits its specific topologies with ${states}`
-          : `Fits ${plural(a.work.topologies, "specific topology", "specific topologies")} with ${states}`;
-      break;
-  }
-  const one = a.work?.starts === 1;
-  const lead = a.work === undefined ? "Each start" : plural(a.work.starts, "start", "starts");
-  const [fit, score] = a.work === undefined || one ? ["fits", "scores"] : ["fit", "score"];
-  const finish = "results appear on the run page as they finish";
-  let fitting: string;
-  if (a.points === undefined) {
-    fitting = `${lead} ${fit} ${a.dataset}; ${finish}`;
-  } else {
-    const train = plural(a.points.train, "train point", "train points");
-    const validation =
-      a.points.validation > 0
-        ? ` and ${score} its ${plural(a.points.validation, "validation point", "validation points")}`
-        : "";
-    fitting = `${lead} ${fit} ${a.dataset}’s ${train}${validation}; ${finish}`;
-  }
-  return [
-    [
-      "queued",
-      a.slurm
-        ? `The run’s coordinating job waits for a slot on ${a.partition ?? "the cluster’s default partition"}`
-        : `Waits for a free slot on ${inSentence(a.platform)}`,
-    ],
-    ["topologies", topologies],
-    [
-      "submitting",
-      a.slurm
-        ? `Sends each topology’s starts as one job array, at most ${whole(a.cap)} running at once`
-        : `Hands starts to processes ${whereProcesses(a.platform)}, at most ${whole(a.cap)} at once`,
-    ],
-    ["fitting", fitting],
-  ];
-}
-
-/** A dataset's points as its summary counts them: all, less the validation points; `undefined` where it can't say. */
-export function pointsOf(summary: DatasetSummary | undefined): Points | undefined {
-  if (summary === undefined || summary.unreadable !== null || summary.validation === null) {
-    return undefined;
-  }
-  const total = summary.protocols.reduce((sum, p) => sum + p.points, 0);
-  return { train: total - summary.validation, validation: summary.validation };
 }

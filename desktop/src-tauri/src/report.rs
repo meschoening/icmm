@@ -1037,7 +1037,7 @@ mod tests {
     fn failure() -> ReportFailure {
         ReportFailure {
             what: "ICMM’s engine didn’t pass its self-check on McKelvey HPC.".into(),
-            next: Some("That’s a problem in ICMM, not something you did. Retry once; if it fails again, report it.".into()),
+            next: Some("Retry once; if it fails again, report it.".into()),
             raw: Some("self-check: libicmm returned 4".into()),
         }
     }
@@ -1092,7 +1092,7 @@ mod tests {
         assert!(text.starts_with("ICMM problem report\n"));
         assert!(text.contains(
             "\n== The failure\nICMM’s engine didn’t pass its self-check on McKelvey HPC.\n\
-             That’s a problem in ICMM, not something you did. Retry once; if it fails again, report it.\n\
+             Retry once; if it fails again, report it.\n\
              self-check: libicmm returned 4\n"
         ));
         assert!(text.contains("\n== Versions\nICMM 0.1.0 · macOS 15.1 on arm64\n"));
@@ -1271,7 +1271,7 @@ mod tests {
         assert_eq!(
             field(&link, WHAT_HAPPENED).unwrap(),
             "ICMM’s engine didn’t pass its self-check on McKelvey HPC.\n\n\
-             That’s a problem in ICMM, not something you did. Retry once; if it fails again, report it.\n\n\
+             Retry once; if it fails again, report it.\n\n\
              On start 37 of #214/T12.3.\n\n\
              Platform: SSH to a SLURM cluster."
         );

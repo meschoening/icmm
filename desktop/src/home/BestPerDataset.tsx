@@ -11,7 +11,7 @@ import { LiveN } from "../ui/LiveN";
 import { BEST_SHOWN, type BestRow } from "./best";
 
 /** A fitting run's best on hover: it's live (#373). */
-const FIT_TIP = "In progress: this changes as its starts finish.";
+const FIT_TIP = "In progress. This changes as its starts finish.";
 
 export function BestPerDataset({ rows }: { rows: readonly BestRow[] }) {
   const shown = rows.slice(0, BEST_SHOWN);
