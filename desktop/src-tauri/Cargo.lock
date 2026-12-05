@@ -2236,7 +2236,7 @@ dependencies = [
 
 [[package]]
 name = "icmm-desktop"
-version = "1.0.0-rc.10"
+version = "1.0.0"
 dependencies = [
  "arboard",
  "aws-lc-rs",
