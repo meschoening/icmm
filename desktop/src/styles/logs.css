@@ -186,7 +186,7 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--ink);
-  box-shadow: 0 8px 24px -12px rgba(17, 18, 20, 0.3);
+  box-shadow: 0 8px 24px -12px var(--shadow);
   cursor: pointer;
 }
 .lg-newer:hover {

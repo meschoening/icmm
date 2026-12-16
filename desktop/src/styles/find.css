@@ -243,7 +243,9 @@ select.input.fd-ph {
 }
 .opt {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 28px;
+  /* The key column is at least 28px, where ⌘, and ↵ end at the row's right edge, and
+     grows to its hint: Ctrl , on Windows and Linux (#684). */
+  grid-template-columns: 16px minmax(0, 1fr) minmax(28px, auto);
   align-items: center;
   gap: 12px;
   padding: 0 12px;

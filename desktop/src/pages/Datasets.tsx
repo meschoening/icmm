@@ -1,9 +1,11 @@
 /**
  * Datasets (LaptopDatasets): the Active platform's datasets, the one saved
- * last first, each with its protocols and their templates, its points (and
- * how many interpolation added), its runs and best Val RMSE, and when it was
- * modified. A dataset whose current revision
- * can't be read says why in place of its protocols. Its runs and best run on
+ * last first, each with its protocols, its points (and how many
+ * interpolation added), its runs and best Val RMSE, and when it was
+ * modified. A row's protocols sit behind a count on a button, over their
+ * names on one line; a press opens the list in place, each name with its
+ * template (#681). A dataset whose current revision can't be read says why
+ * in place of its protocols. Its runs and best run on
  * its current data come from `runs_overview`; its run count opens Runs on it.
  *
  * Import (#147) opens a box above the list for a dataset file; the dataset
@@ -14,7 +16,7 @@
  * keeps the last list.
  */
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useNow } from "../connection/useNow";
 import { ShowOnceConnected } from "../datasets/detail/ShowOnceConnected";
 import { templateWords, modifiedWords } from "../datasets/detail/words";
@@ -64,6 +66,18 @@ export function DatasetsPage() {
             ? "reading"
             : "offline";
   const [imported, setImported] = useState<Imported>();
+  // The rows whose protocols are open, by dataset id: they stay open through
+  // re-reads of the list and Import's panel, until the page is left (#681).
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = useCallback(
+    (id: string) =>
+      setOpened((was) => {
+        const next = new Set(was);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
   const importer = useImport({
     platform: platform === undefined ? "the platform" : inSentence(platform),
     datasets,
@@ -118,7 +132,7 @@ export function DatasetsPage() {
       {platform === undefined || shows === "offline" ? (
         <ShowOnceConnected platform={platform}>datasets</ShowOnceConnected>
       ) : shows === "list" ? (
-        <List datasets={datasets!} imported={imported?.id} />
+        <List datasets={datasets!} imported={imported?.id} opened={opened} onToggle={toggle} />
       ) : shows === "failure" ? (
         <FailureBox
           error={failure!}
@@ -144,10 +158,15 @@ function ListFacts({ datasets }: { datasets: DatasetSummary[] }) {
 function List({
   datasets,
   imported,
+  opened,
+  onToggle,
 }: {
   datasets: DatasetSummary[];
   /** The dataset Import just saved: tinted, and focused once it lists. */
   imported: string | undefined;
+  /** The datasets whose protocols are open. */
+  opened: ReadonlySet<string>;
+  onToggle: (id: string) => void;
 }) {
   const now = useNow([]);
   const runs = useRunsOverview().data?.datasets;
@@ -192,6 +211,8 @@ function List({
             runs={runs?.find((r) => r.id === d.id)}
             now={now}
             fresh={d.id === imported}
+            open={opened.has(d.id)}
+            onToggle={onToggle}
           />
         ))}
       </div>
@@ -217,6 +238,8 @@ function Row({
   runs,
   now,
   fresh,
+  open,
+  onToggle,
 }: {
   dataset: DatasetSummary;
   /** Its runs and best run, once read. */
@@ -224,11 +247,11 @@ function Row({
   now: number;
   /** Import just saved it. */
   fresh: boolean;
+  /** Its protocols are open. */
+  open: boolean;
+  onToggle: (id: string) => void;
 }) {
   const points = d.protocols.reduce((n, p) => n + p.points, 0);
-  // Up to 6 protocols list; past 6, the first 5 and a link to the rest (SF09).
-  const shown = d.protocols.length > 6 ? d.protocols.slice(0, 5) : d.protocols;
-  const more = d.protocols.length - shown.length;
   return (
     <div role="row" className={`ds-row${fresh ? " ds-new" : ""}`} data-dataset={d.id}>
       <div role="cell" className="ds-name">
@@ -282,30 +305,7 @@ function Row({
             <p className="term ds-fail-raw">{d.unreadable.data.details}</p>
           </div>
         ) : (
-          <>
-            <dl className="ds-plist" aria-label={`Protocols in ${d.name}`}>
-              {shown.map((p) => (
-                <div key={p.name} className="ds-plist-row">
-                  <dt>
-                    <BreakingName name={p.name} />
-                  </dt>
-                  <dd>{templateWords(p.template, p.steps)}</dd>
-                </div>
-              ))}
-            </dl>
-            {more > 0 && (
-              <p className="ds-plist-more">
-                <Link
-                  to="/datasets/$id"
-                  params={{ id: d.id }}
-                  className="link"
-                  aria-label={`+ ${more} more protocols in ${d.name}`}
-                >
-                  + {more} more
-                </Link>
-              </p>
-            )}
-          </>
+          <Protocols dataset={d} open={open} onToggle={onToggle} />
         )}
       </div>
       <span role="cell" className="ds-runs">
@@ -328,6 +328,65 @@ function Row({
       <span role="cell" className="ds-mod">
         {modifiedWords(d.modified_at, now)}
       </span>
+    </div>
+  );
+}
+
+/**
+ * A row's protocols (#681): their count on a text button, over their names on
+ * one line that CSS cuts at the column's edge; a press opens the list in place
+ * of the names, each name with its template, every one of them. The list stays
+ * in the page, hidden while closed, so `aria-controls` always names it.
+ */
+function Protocols({
+  dataset: d,
+  open,
+  onToggle,
+}: {
+  dataset: DatasetSummary;
+  open: boolean;
+  onToggle: (id: string) => void;
+}) {
+  const list = useId();
+  const n = d.protocols.length;
+  const words = n === 1 ? "protocol" : "protocols";
+  return (
+    <div className="ds-pcell">
+      <button
+        type="button"
+        className="btn-text ds-pbtn"
+        aria-expanded={open}
+        aria-controls={list}
+        aria-label={`${n} ${words} in ${d.name}`}
+        onClick={() => onToggle(d.id)}
+      >
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="m4.5 3 3 3-3 3" stroke="currentColor" strokeWidth="1.5" />
+        </svg>
+        <span>
+          <span className="n">{n}</span> {words}
+        </span>
+      </button>
+      {!open && (
+        <p className="ds-pnames">
+          {d.protocols.map((p, i) => (
+            <span key={p.name}>
+              {i > 0 && <span className="ds-pdot">·</span>}
+              {p.name}
+            </span>
+          ))}
+        </p>
+      )}
+      <dl className="ds-plist" id={list} aria-label={`Protocols in ${d.name}`} hidden={!open}>
+        {d.protocols.map((p) => (
+          <div key={p.name} className="ds-plist-row">
+            <dt>
+              <BreakingName name={p.name} />
+            </dt>
+            <dd>{templateWords(p.template, p.steps)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

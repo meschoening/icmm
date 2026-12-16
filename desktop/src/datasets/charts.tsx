@@ -4,7 +4,7 @@
  * decay window's sketch, which the Protocol builder shares (#50). Each is an
  * image with its summary in words; colors come from tokens.
  */
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { Point, Step } from "../wire/types.gen";
 import { decades, ticks, valueRange } from "./axes";
 import { fixed, minus, short } from "./format";
@@ -84,6 +84,79 @@ export function SheetPreview({
 }
 
 const pc = (v: number) => `${v.toFixed(2)}%`;
+
+/** How far a point's tip stands off the point, in px. */
+const TIP_GAP = 14;
+
+/** Which side of its point a tip opens to, and the width it wraps at where neither side fits it whole. */
+interface TipFit {
+  side: "left" | "right";
+  maxWidth?: number;
+}
+
+/**
+ * Where a point's tip goes across (#682): on the side its point prefers if
+ * the tip fits there whole, else on the other if it fits there, else on the
+ * roomier side, wrapped to the room. All in px from the plot's left: `at` is
+ * the point, `width` the tip unwrapped, `lo` and `hi` the edges it stays inside.
+ */
+function fitTip({
+  at,
+  width,
+  lo,
+  hi,
+  prefer,
+}: {
+  at: number;
+  width: number;
+  lo: number;
+  hi: number;
+  prefer: TipFit["side"];
+}): TipFit {
+  const room = { left: at - TIP_GAP - lo, right: hi - at - TIP_GAP };
+  const other = prefer === "left" ? "right" : "left";
+  if (width <= room[prefer]) return { side: prefer };
+  if (width <= room[other]) return { side: other };
+  const side = room.left > room.right ? "left" : "right";
+  return { side, maxWidth: Math.max(0, Math.floor(room[side])) };
+}
+
+/** A box's inner edges, in px across the window: inside its border and padding. */
+function inner(box: Element): { left: number; right: number } {
+  const r = box.getBoundingClientRect();
+  const s = getComputedStyle(box);
+  const px = (v: string) => Number.parseFloat(v) || 0;
+  return {
+    left: r.left + px(s.borderLeftWidth) + px(s.paddingLeft),
+    right: r.right - px(s.borderRightWidth) - px(s.paddingRight),
+  };
+}
+
+/**
+ * Measures a shown tip and fits it (`fitTip`) inside the card it sits in:
+ * its nearest section (the Protocols step's protocol, the Protocol builder's
+ * data card, a Dataset detail protocol), or else its chart. `left` is its
+ * point, in percent across the plot.
+ */
+function measureTip(tip: HTMLElement, left: number, prefer: TipFit["side"]): TipFit {
+  const plot = tip.parentElement!;
+  const p = plot.getBoundingClientRect();
+  const card = inner(tip.closest("section") ?? plot.parentElement ?? plot);
+  // Its width unwrapped, whatever it was last fitted to.
+  const { maxWidth, whiteSpace } = tip.style;
+  tip.style.maxWidth = "none";
+  tip.style.whiteSpace = "nowrap";
+  const width = Math.ceil(tip.getBoundingClientRect().width);
+  tip.style.maxWidth = maxWidth;
+  tip.style.whiteSpace = whiteSpace;
+  return fitTip({
+    at: (p.width * left) / 100,
+    width,
+    lo: card.left - p.left,
+    hi: card.right - p.left,
+    prefer,
+  });
+}
 
 /** A point's x as its button and tip say it: at most one decimal, true minus. */
 const xWords = (x: number, unit: string) => `${minus(String(Math.round(x * 10) / 10))} ${unit}`;
@@ -179,6 +252,34 @@ export function PointButtons({
   const tabStop = ordered.some((p) => p.x === stop) ? stop : (ordered[0]?.x ?? null);
   const shown = points.find((p) => p.x === tip);
   const tipAt = shown === undefined ? null : at(shown);
+  const tipRef = useRef<HTMLDivElement>(null);
+  /** The side a point prefers: away from the plot's right end. */
+  const prefer = tipAt !== null && tipAt.left > 55 ? "left" : "right";
+  /** Where the shown tip fits (#682), measured before it's painted. */
+  const [fit, setFit] = useState<TipFit>({ side: prefer });
+  const tipLeft = tipAt?.left;
+  /** The shown tip's two lines: its value, and what a click does. */
+  const tipValue =
+    shown &&
+    `${xWords(shown.x, words.unit)} · ${fixed(shown.value, words.digits)}${shown.sd !== null ? ` ± ${fixed(shown.sd, words.digits)}` : ""}`;
+  const tipClick =
+    shown &&
+    `${shown.interpolated ? "Interpolated, a " : "A "}${
+      shown.validation
+        ? "validation point. Click to make it a train point."
+        : "train point. Click to make it a validation point."
+    }`;
+  useLayoutEffect(() => {
+    const tip = tipRef.current;
+    if (tip === null || tipLeft === undefined) return;
+    const place = () => {
+      const next = measureTip(tip, tipLeft, prefer);
+      setFit((f) => (f.side === next.side && f.maxWidth === next.maxWidth ? f : next));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [tipValue, tipClick, tipLeft, prefer]);
   const focus = (x: number) => {
     setStop(x);
     buttons.current.get(x)?.focus({ preventScroll: true });
@@ -251,25 +352,19 @@ export function PointButtons({
       })}
       {shown !== undefined && tipAt !== null && (
         <div
-          className="vtip"
+          ref={tipRef}
+          className={fit.maxWidth === undefined ? "vtip" : "vtip wrap"}
           aria-hidden="true"
           style={{
-            ...(tipAt.left > 55
-              ? { right: `calc(${pc(100 - tipAt.left)} + 14px)` }
-              : { left: `calc(${pc(tipAt.left)} + 14px)` }),
+            ...(fit.side === "left"
+              ? { right: `calc(${pc(100 - tipAt.left)} + ${TIP_GAP}px)` }
+              : { left: `calc(${pc(tipAt.left)} + ${TIP_GAP}px)` }),
             top: `calc(${pc(tipAt.top)} - 22px)`,
+            maxWidth: fit.maxWidth,
           }}
         >
-          <b>
-            {xWords(shown.x, words.unit)} · {fixed(shown.value, words.digits)}
-            {shown.sd !== null && ` ± ${fixed(shown.sd, words.digits)}`}
-          </b>
-          <span>
-            {shown.interpolated ? "Interpolated, a " : "A "}
-            {shown.validation
-              ? "validation point. Click to make it a train point."
-              : "train point. Click to make it a validation point."}
-          </span>
+          <b>{tipValue}</b>
+          <span>{tipClick}</span>
         </div>
       )}
     </>
@@ -279,16 +374,14 @@ export function PointButtons({
 /**
  * A protocol's data on the Protocols step and in the Protocol builder:
  * measured means with SD whiskers (●), interpolated points without (◆),
- * validation points hollow (○ ◇), on round axes. An interpolated point out
- * of its measure's range is ringed red (#52); with `onSwitch` each point is
- * a button that switches it (#53).
+ * validation points hollow (○ ◇), on round axes. With `onSwitch` each point
+ * is a button that switches it (#53).
  */
 export function DataChart({
   points,
   logx,
   label,
   ring,
-  outOfRange,
   onSwitch,
   words,
 }: {
@@ -298,8 +391,6 @@ export function DataChart({
   label: string;
   /** The x of a point to ring: the Protocol builder's highlighted sweep. */
   ring?: number;
-  /** The x of each interpolated point out of its measure's range. */
-  outOfRange?: ReadonlySet<number>;
   /** Clicking a point switches it between train and validation. */
   onSwitch?: (x: number) => void;
   words?: PointWords;
@@ -350,12 +441,9 @@ export function DataChart({
               )}
               <span
                 aria-hidden="true"
-                className={`mark${p.interpolated ? " added" : ""}${p.validation ? " held" : ""}${outOfRange?.has(p.x) ? " bad" : ""}`}
+                className={`mark${p.interpolated ? " added" : ""}${p.validation ? " held" : ""}`}
                 style={{ left: pc(x), top: pc(y) }}
               />
-              {outOfRange?.has(p.x) && (
-                <span aria-hidden="true" className="bad-ring" style={{ left: pc(x), top: pc(y) }} />
-              )}
               {p.x === ring && (
                 <span
                   aria-hidden="true"
@@ -402,8 +490,8 @@ export function DataChart({
   );
 }
 
-/** What a data chart's marks mean, counted: measured, interpolated, validation, out of range. */
-export function PointsLegend({ points, outOfRange }: { points: Point[]; outOfRange: number }) {
+/** What a data chart's marks mean, counted: measured, interpolated, validation. */
+export function PointsLegend({ points }: { points: Point[] }) {
   const added = points.filter((p) => p.interpolated).length;
   const held = points.filter((p) => p.validation).length;
   return (
@@ -430,12 +518,6 @@ export function PointsLegend({ points, outOfRange }: { points: Point[]; outOfRan
           <span>
             <span className="mono">{held}</span> validation
           </span>
-        </span>
-      )}
-      {outOfRange > 0 && (
-        <span className="lg bad">
-          <span className="glyph bad-ring" />
-          out of range
         </span>
       )}
     </div>

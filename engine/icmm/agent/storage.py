@@ -54,7 +54,7 @@ def guarded(
             raise AgentError(
                 UnavailableError(
                     code="unavailable",
-                    message="ICMM is handing the runs in flight to its new engine. Try again in "
+                    message="ICMM is handing the ongoing runs to its new engine. Try again in "
                     "a moment.",
                     data=UnavailableData(
                         source=UnavailableSource.HAND_OVER,

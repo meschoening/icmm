@@ -8,7 +8,7 @@ use super::types::{
     AcceptedRun, AddPlatformParams, AddSshKeyParams, CancelRunParams, CancelingRun,
     CanonicalParameters, CanonicalParametersParams, CheckFoldersParams, ChooseParams, Chosen,
     ConfigCheck, ConfigCount, ConfigList, ConfigRevision, ConnectionState, CoordinatingJobs,
-    CountConfigsParams, DatasetContent, DatasetFile, DatasetIssues, DatasetList, DatasetRevision,
+    CountConfigsParams, DatasetFile, DatasetIssues, DatasetList, DatasetRevision,
     DeleteConfigParams, DeleteDatasetParams, DeleteRunParams, DeletedConfig, DeletedDataset,
     DeletedRun, DigestMatches, DuplicateConfigParams, DuplicateDatasetParams, DuplicatedConfig,
     DuplicatedDataset, EdgeRates, EdgeRatesParams, EditPlatformParams, EndedRuns, EndedRunsParams,
@@ -22,24 +22,25 @@ use super::types::{
     ReadDatasetParams, ReadDatasetRevisionParams, ReadGroupRankParams, ReadJobLogParams,
     ReadRunParams, ReadStartFitParams, ReadStartLogParams, ReadStartParams, ReadStateGraphsParams,
     ReadTopologyParams, ReadWorkbookParams, RecentlyOpened, RecentlyOpenedParams,
-    RecordOpenedParams, RegenerateDatasetParams, ReportPreview, ResetParams, ResumeRunParams,
-    ResumedRun, RevealLogParams, RevealParams, Revision, RevisionFiles, RevisionFilesParams, Run,
-    RunList, RunMarks, RunMarksParams, RunStretches, RunStretchesParams, RunTimings, RunsOverview,
-    SaveAsNewDatasetParams, SaveConfigParams, SaveDatasetParams, SavePlatformSettingsParams,
-    SaveReportParams, SavedAsNewDataset, SavedConfig, SavedDataset, SavedPlatforms, SavedReport,
-    SchedulerLookup, SimulateStartParams, SshConfigHost, SshConfigHostParams, SshConfigHosts,
-    SshKeys, Start, StartFit, StartList, StartLogPage, StartSimulation, StartWatch, StateGraphs,
-    SubmitRunParams, TimeEvaluationsParams, TimeFormat, Topology, TopologyList, TopologyMatch,
-    TopologyProgress, TopologyProgressParams, TrustHostKeyParams, UseSshKeyParams, UserJobs,
-    ValidateConfigParams, ValidateDatasetParams, WatchStartParams, WebviewInfo, Workbook,
-    WriteDatasetFileParams, WriteExportFileParams, WriteFiguresParams, WriteFitParams,
-    WriteParametersParams, WrittenFile, WrittenFit,
+    RecordOpenedParams, RegenerateDatasetParams, RegeneratedDataset, ReportPreview, ResetParams,
+    ResumeRunParams, ResumedRun, RevealLogParams, RevealParams, Revision, RevisionFiles,
+    RevisionFilesParams, Run, RunList, RunMarks, RunMarksParams, RunStretches, RunStretchesParams,
+    RunTimings, RunsOverview, SaveAsNewDatasetParams, SaveConfigParams, SaveDatasetParams,
+    SavePlatformSettingsParams, SaveReportParams, SavedAsNewDataset, SavedConfig, SavedDataset,
+    SavedPlatforms, SavedReport, SchedulerLookup, SimulateStartParams, SshConfigHost,
+    SshConfigHostParams, SshConfigHosts, SshKeys, Start, StartFit, StartList, StartLogPage,
+    StartSimulation, StartWatch, StateGraphs, SubmitRunParams, TimeEvaluationsParams, TimeFormat,
+    Topology, TopologyList, TopologyMatch, TopologyProgress, TopologyProgressParams,
+    TrustHostKeyParams, UseSshKeyParams, UserJobs, ValidateConfigParams, ValidateDatasetParams,
+    WatchStartParams, WebviewInfo, Workbook, WriteDatasetFileParams, WriteExportFileParams,
+    WriteFiguresParams, WriteFitParams, WriteModelParams, WriteParametersParams, WrittenFile,
+    WrittenFit,
 };
 
 /// The protocol this app speaks, `major.minor`.
-pub const PROTOCOL_VERSION: &str = "1.72";
+pub const PROTOCOL_VERSION: &str = "1.75";
 /// Identifies the wire schema this app was built from.
-pub const SCHEMA_HASH: &str = "a5ae556186dc068707f52520a29765d1c75813e55ab9bf1db63ae110ce685b10";
+pub const SCHEMA_HASH: &str = "0b94e248191d4bfcf7ad991f402f98a990f90105917ec78e3de32ad540a3ff24";
 /// The longest line either side sends or accepts, its newline included.
 pub const MAX_LINE_BYTES: usize = 16777216;
 
@@ -737,11 +738,11 @@ pub async fn unwatch_start() -> Result<(), crate::agent::CallError> {
     .await
 }
 
-/// The Dataset wizard's edit, on this computer's engine whatever the Active platform (ADR-0013): `after`, with each protocol whose measured points or interpolation differ from `before`'s interpolated afresh and its split proposed again (ADR-0011). A spline that can't be drawn is `invalid`, each issue at its path under `after`.
+/// The Dataset wizard's edit, on this computer's engine whatever the Active platform (ADR-0013): `after`, with each protocol whose measured points or interpolation differ from `before`'s interpolated afresh and its split proposed again (ADR-0011), and the interpolated points it held in their measure's range. One whose held range alone moved is interpolated again and keeps its marks. A spline that can't be drawn is `invalid`, each issue at its path under `after`.
 #[tauri::command]
 pub async fn regenerate_dataset(
     params: RegenerateDatasetParams,
-) -> Result<DatasetContent, crate::wire::types::WireError> {
+) -> Result<RegeneratedDataset, crate::wire::types::WireError> {
     crate::desktop::regenerate_dataset(params).await
 }
 
@@ -1097,6 +1098,14 @@ pub async fn write_parameters(
     crate::desktop::write_parameters(params).await
 }
 
+/// Export model's write, on this computer's engine (#666, ADR-0024): a start's **Fitted model** as a file a whole-cell model takes as a current's gating, in the format its name ends with: CellML 1.0 (`.cellml`), a MATLAB function file (`.m`), a C++ header (`.hpp`) or a Python module (`.py`). It states every rate as a function of voltage in its own numbers, one equation a state and the open probability, with where it came from in its header; the code files add the occupancies at rest and one backward Euler step. Replaced only once it's written in full; or the OS's words for why it couldn't. A path `choose_export_file` didn't answer, a name with another ending, or a start this engine can't read, is `invalid`.
+#[tauri::command]
+pub async fn write_model(
+    params: WriteModelParams,
+) -> Result<WrittenFile, crate::wire::types::WireError> {
+    crate::desktop::write_model(params).await
+}
+
 /// Export fit…'s write, on this computer's engine (#344): each point's data beside the start's simulated value, with its units, its normalization and whether a decay time is at its cap, and beside it a traces CSV of every recorded sweep's open probability and voltage at each moment its Time resolution records, simulated again (ADR-0013); each replaced only once it's written in full; or the OS's words for why it couldn't. A path `choose_export_file` didn't answer, or a start this engine can't simulate, is `invalid`.
 #[tauri::command]
 pub async fn write_fit(
@@ -1237,6 +1246,7 @@ macro_rules! wire_handler {
             crate::wire::commands::choose_export_folder,
             crate::wire::commands::write_figures,
             crate::wire::commands::write_parameters,
+            crate::wire::commands::write_model,
             crate::wire::commands::write_fit,
             crate::wire::commands::write_export_file,
             crate::wire::commands::reveal_file,

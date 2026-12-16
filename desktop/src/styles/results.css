@@ -113,7 +113,8 @@
  * value plus 8 px (`.lb-num`'s padding), so numbers sit 20 px apart, and the spare width sits
  * after Spread. A 0 px track at each edge, with the gap, insets the rows' content by 12 px while
  * their hover and rules run edge to edge. Without validation there's no Val, and when every row
- * is one run's no Run.
+ * is one run's no Run. A row's items, its status line too, are 14 px, a pixel over the app's other
+ * small text (#685), its column heads 13.
  */
 .lb-table {
   display: grid;
@@ -167,10 +168,12 @@
   display: flex;
   align-items: center;
 }
+/* A sortable column head: a column head's face (`.th`, #723), its arrow still the data face's. */
 .lb-sort {
   font: inherit;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
+  font-weight: 500;
   color: var(--ink-3);
   background: transparent;
   border: 0;
@@ -199,10 +202,12 @@
   width: 9px;
   display: inline-flex;
   justify-content: center;
+  font-family: var(--font-mono);
+  font-weight: 400;
 }
 .lb-num {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -267,7 +272,7 @@
 }
 .lb-tid {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
@@ -289,7 +294,7 @@
 .lb-rlink {
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -313,7 +318,7 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35;
   color: var(--ink-2);
   white-space: nowrap;

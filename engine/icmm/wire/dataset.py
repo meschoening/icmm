@@ -249,6 +249,26 @@ class RegenerateDatasetParams(WireModel):
     """Each redrawn protocol's proposal marks its own `validation_share` of its points."""
 
 
+class HeldPoint(WireModel):
+    """An interpolated point the spline put past its measure's range, held in range (ADR-0011)."""
+
+    x: float
+    spline: float
+    """What the spline gives at `x`."""
+    value: float
+    """The value it's held at. A peak or a time to peak is held at the range's edge, and a decay
+    time one time resolution inside 0 and the duration."""
+
+
+class RegeneratedDataset(WireModel):
+    content: DatasetContent
+    """`after`, with each changed protocol's points made afresh."""
+    held: list[list[HeldPoint]]
+    """Each protocol's interpolated points that this made and held in range, in `content`'s
+    order and each in x order; none for a protocol kept as it was. Never stored: a saved revision
+    has no record of them."""
+
+
 class ProposeSplitParams(WireModel):
     protocol: Protocol
     """Its proposal marks its `validation_share` of its points."""

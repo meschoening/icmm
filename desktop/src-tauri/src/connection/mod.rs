@@ -8,7 +8,9 @@
 //! ended. Once connected it pings the agent every 15 s: an agent that misses
 //! a ping or exits is replaced on the same session at once, and a lost link
 //! is reconnected after 5, 10, 20, 40, then 60 s, each wait published with
-//! its attempt and cut short by a wake or by Retry now. It gives up only when
+//! its attempt and cut short by a wake or by Retry now. The waits spread out
+//! the desktops that lost the same host; a link lost to this computer's own
+//! sleep is tried again at once (#96). It gives up only when
 //! trying again can't help (a refused sign-in, a host key that doesn't match,
 //! an engine on another protocol, a Data folder the agent refuses), and a
 //! first connect that fails isn't retried. A failure says what it needs
@@ -26,6 +28,14 @@
 //! saying the engine stopped, or the link didn't survive, while it slept. A
 //! macOS DarkWake (the lid still shut, the OS silent) checks too, but stays
 //! kept until the OS says it woke.
+//!
+//! A dead link never answers, so asking it costs the whole probe timeout.
+//! The check asks only while an answer could keep something (#96): an agent
+//! over a link exits after a minute without a line, so once the wall clock
+//! shows it has gone unheard for longer, the engine is gone whatever the link
+//! did, and the check signs in again without asking. A shorter sleep's link
+//! is asked, and one that answers is kept with its engine. This computer's
+//! own engine sleeps with it, and is always asked.
 //!
 //! Each agent holds the runs database's change feed for its session,
 //! subscribed before the app hears it's connected, so no change falls between
@@ -85,6 +95,11 @@ pub struct Timings {
     pub ping_timeout: Duration,
     /// How long the link has to answer a probe after the machine wakes.
     pub probe_timeout: Duration,
+    /// How long an agent waits for a line before it exits: the engine's
+    /// `IDLE_TIMEOUT_S` (`icmm/agent/serve.py`). After a sleep that left an
+    /// agent over a link unheard for longer, the Wake check doesn't ask the
+    /// link.
+    pub agent_waits: Duration,
     /// How long opening a channel and starting the agent on it may take.
     pub start_timeout: Duration,
     /// How long a new agent has to answer `hello`, then `subscribe_changes`.
@@ -116,6 +131,7 @@ impl Default for Timings {
             ping_every: Duration::from_secs(15),
             ping_timeout: method_timeout("ping"),
             probe_timeout: Duration::from_secs(5),
+            agent_waits: Duration::from_secs(60),
             start_timeout: START_TIMEOUT,
             hello_timeout: method_timeout("hello"),
             subscribe_timeout: method_timeout("subscribe_changes"),
@@ -265,7 +281,9 @@ impl Connection {
             connected_before: options.connected_before,
             added: None,
             heard_at: None,
+            answered_at: None,
             asleep: None,
+            woke_at: None,
         };
         Connection {
             task: Mutex::new(Some(tokio::spawn(supervisor.run()))),
@@ -815,6 +833,23 @@ enum AgentEnd {
     /// It exited while this computer slept, as the Wake check found.
     ExitedInSleep,
     LinkLost(String),
+    /// The link didn't survive this computer's sleep: the Wake check found
+    /// it gone, or the sleep outlasted the agent, and it wasn't asked.
+    LinkLostInSleep,
+}
+
+/// What a reconnect follows, which sets the wait before its next attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum After {
+    /// A lost link, or a try that failed: the backoff.
+    Failure,
+    /// An agent that ended on a link that holds: none the first time, then
+    /// the backoff.
+    AgentEnded,
+    /// A link lost to this computer's sleep: none, and no failure counted,
+    /// since a wake isn't a host going down that every desktop comes back
+    /// to at once. When tries were failing before the sleep, the backoff.
+    Sleep,
 }
 
 struct Supervisor {
@@ -844,9 +879,16 @@ struct Supervisor {
     /// When the agent last answered or pushed: what the pages read is as of then once the
     /// connection is lost.
     heard_at: Option<i64>,
+    /// When the agent last answered or pushed, kept or not: how long it has
+    /// gone unheard tells the Wake check whether it still waits for a line.
+    answered_at: Option<i64>,
     /// While the OS says this computer is asleep (or about to be), when the
     /// Wake check stops waiting for it to say it woke.
     asleep: Option<tokio::time::Instant>,
+    /// When the last wake was dealt with: its Wake check passed, or found
+    /// the connection gone. The other signal of the same wake (the OS's, or
+    /// the wall clock's) isn't another, even once it's connected again.
+    woke_at: Option<tokio::time::Instant>,
 }
 
 impl Supervisor {
@@ -891,12 +933,13 @@ impl Supervisor {
                         .failed(*e.said, e.kind, e.host_key.map(|q| *q));
                 }
                 Err(e) => {
-                    self.reconnect(e.said.reason, Some(e.kind), false).await;
+                    self.reconnect(e.said.reason, Some(e.kind), After::Failure)
+                        .await;
                     continue;
                 }
             };
             let mut first = true;
-            let (lost, failure) = loop {
+            let (lost, failure, after) = loop {
                 if !first {
                     self.publisher.new_attempt();
                 }
@@ -908,12 +951,19 @@ impl Supervisor {
                     AgentEnd::NotStarted(said, kind) if !connected_once => {
                         return self.publisher.failed(said, kind, None);
                     }
-                    AgentEnd::NotStarted(said, kind) => break (said.reason, Some(kind)),
+                    AgentEnd::NotStarted(said, kind) => {
+                        break (said.reason, Some(kind), After::Failure);
+                    }
                     // Not a try that failed: the connection ended.
-                    AgentEnd::LinkLost(reason) => break (reason, None),
+                    AgentEnd::LinkLost(reason) => break (reason, None, After::Failure),
+                    AgentEnd::LinkLostInSleep => {
+                        self.woke_at = Some(tokio::time::Instant::now());
+                        break (SLEPT_LINK.into(), None, After::Sleep);
+                    }
                     AgentEnd::Hung => format!("ICMM’s engine {} stopped answering.", self.on()),
                     AgentEnd::Exited => format!("ICMM’s engine {} stopped.", self.on()),
                     AgentEnd::ExitedInSleep => {
+                        self.woke_at = Some(tokio::time::Instant::now());
                         format!(
                             "ICMM’s engine {} stopped while this computer slept.",
                             self.on()
@@ -921,10 +971,10 @@ impl Supervisor {
                     }
                 };
                 connected_once = true;
-                self.reconnect(reason, None, true).await;
+                self.reconnect(reason, None, After::AgentEnded).await;
             };
             connected_once = true;
-            self.reconnect(lost, failure, false).await;
+            self.reconnect(lost, failure, after).await;
         }
     }
 
@@ -1153,21 +1203,20 @@ impl Supervisor {
 
     /// Publishes why it's reconnecting (with what the try needs, when one
     /// failed) and which attempt comes next, then waits before it: not at
-    /// all to replace an agent that failed for the first time, else the
-    /// backoff. A wake or Retry now ends the wait.
-    async fn reconnect(
-        &mut self,
-        reason: String,
-        failure: Option<ConnectFailure>,
-        agent_only: bool,
-    ) {
-        self.failures += 1;
+    /// all to replace an agent that failed for the first time, or after a
+    /// link lost to this computer's sleep, else the backoff. A wake or
+    /// Retry now ends the wait.
+    async fn reconnect(&mut self, reason: String, failure: Option<ConnectFailure>, after: After) {
+        // A sleep explains a lost link, so it isn't a failure, unless tries
+        // were failing before it.
+        if after != After::Sleep || self.failures > 0 {
+            self.failures += 1;
+        }
         self.attempts += 1;
         let attempt = self.attempts;
-        let tries = if agent_only {
-            self.failures - 1
-        } else {
-            self.failures
+        let tries = match after {
+            After::AgentEnded => self.failures - 1,
+            After::Failure | After::Sleep => self.failures,
         };
         if tries == 0 {
             let retry = Retry { attempt, at: None };
@@ -1277,10 +1326,8 @@ impl Supervisor {
                 }
                 let asleep = self.asleep.is_some();
                 // Kept, the pages read nothing new: they stay as of the last contact.
-                let kept = match asleep {
-                    true => self.heard_at,
-                    false => self.heard_at.replace((self.timings.now)()),
-                };
+                let kept = self.heard_at;
+                self.heard(asleep);
                 match asleep {
                     false => self.publisher.connected(hello.engine_version),
                     true => self.publisher.connected_asleep(hello.engine_version, kept),
@@ -1606,9 +1653,49 @@ impl Supervisor {
         }
     }
 
+    /// The agent answered or pushed just now. While `kept`, the pages read
+    /// nothing new: they stay as of the last contact before.
+    fn heard(&mut self, kept: bool) {
+        let now = (self.timings.now)();
+        self.answered_at = Some(now);
+        if !kept {
+            self.heard_at = Some(now);
+        }
+    }
+
+    /// How long the agent has gone unheard, by the wall clock, which counts
+    /// this computer's sleep: only when that's longer than an agent over a
+    /// link waits for a line, so it has exited. This computer's own agent
+    /// sleeps with it.
+    fn outlasted(&self) -> Option<Duration> {
+        if self.publisher.local {
+            return None;
+        }
+        let unheard_ms = (self.timings.now)().checked_sub(self.answered_at?)?;
+        let unheard = Duration::from_millis(u64::try_from(unheard_ms).ok()?);
+        (unheard > self.timings.agent_waits).then_some(unheard)
+    }
+
+    /// Whether a sleep outlasted the agent, said in the log: then the link
+    /// isn't asked. A dead one would take a whole timeout to say nothing,
+    /// and a live one has no engine left to keep.
+    fn outlasted_so_not_asked(&self) -> bool {
+        let Some(unheard) = self.outlasted() else {
+            return false;
+        };
+        tracing::info!(
+            "{}: not asking the link: the engine went unheard for {} s, and stops after {} s \
+             without a line",
+            self.platform(),
+            unheard.as_secs(),
+            self.timings.agent_waits.as_secs()
+        );
+        true
+    }
+
     /// Hands on what a feed event says changed, and notes how far it got;
     /// another subscription's event goes on as it came.
-    fn heard(&mut self, pushed: Pushed, subscription: Option<i64>) {
+    fn pushed(&mut self, pushed: Pushed, subscription: Option<i64>) {
         if subscription != Some(pushed.subscription as i64) {
             return (self.on_event)(pushed);
         }
@@ -1636,16 +1723,13 @@ impl Supervisor {
     ) -> AgentEnd {
         let every = self.timings.ping_every;
         let mut pings = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
-        // When a Wake check last passed: the other signal of the same wake
-        // (the OS's, or the wall clock's) isn't another.
-        let mut passed: Option<tokio::time::Instant> = None;
         let mut due = false;
         loop {
             if std::mem::take(&mut due) {
                 if let Err(end) = self.check_after_sleep(agent, session).await {
                     return end;
                 }
-                passed = Some(tokio::time::Instant::now());
+                self.woke_at = Some(tokio::time::Instant::now());
                 if self.asleep.is_some() {
                     tracing::info!(
                         "{}: the OS hasn't said this computer woke; checking again once it does",
@@ -1658,26 +1742,31 @@ impl Supervisor {
             let asleep = self.asleep;
             let end = tokio::select! {
                 Some(pushed) = next_event(&mut events) => {
-                    // Kept, the pages read nothing new: they stay as of the last contact.
-                    if !checking {
-                        self.heard_at = Some((self.timings.now)());
-                    }
-                    self.heard(pushed, subscription);
+                    self.heard(checking);
+                    self.pushed(pushed, subscription);
                     continue;
                 }
-                _ = pings.tick() => match agent.ping(self.timings.ping_timeout).await {
-                    Ok(()) => {
-                        self.failures = 0;
-                        if !checking {
-                            self.heard_at = Some((self.timings.now)());
-                        }
-                        continue;
+                _ = pings.tick() => {
+                    // A ping that came due across a sleep, before any signal
+                    // of the wake: the clock that times it counted the sleep,
+                    // or the app itself was stopped.
+                    if self.outlasted_so_not_asked() {
+                        return AgentEnd::LinkLostInSleep;
                     }
-                    Err(CallError::Closed) => exited(session).await,
-                    // A ping lost with its link isn't the agent's fault.
-                    Err(_) if !self.probe(session).await => AgentEnd::LinkLost(LINK_LOST.into()),
-                    Err(_) => return AgentEnd::Hung,
-                },
+                    match agent.ping(self.timings.ping_timeout).await {
+                        Ok(()) => {
+                            self.failures = 0;
+                            self.heard(checking);
+                            continue;
+                        }
+                        Err(CallError::Closed) => exited(session).await,
+                        // A ping lost with its link isn't the agent's fault.
+                        Err(_) if !self.probe(session).await => {
+                            AgentEnd::LinkLost(LINK_LOST.into())
+                        }
+                        Err(_) => return AgentEnd::Hung,
+                    }
+                }
                 () = agent.closed() => exited(session).await,
                 () = session.closed() => AgentEnd::LinkLost(LINK_LOST.into()),
                 () = tokio::time::sleep_until(asleep.unwrap_or_else(tokio::time::Instant::now)),
@@ -1693,9 +1782,9 @@ impl Supervisor {
                 }
                 Some(power) = self.wakes.recv() => {
                     self.note(power);
-                    let again = passed.is_some_and(|t| t.elapsed() < SAME_WAKE);
+                    let again = self.woke_at.is_some_and(|t| t.elapsed() < SAME_WAKE);
                     match power {
-                        Power::Sleeping => passed = None,
+                        Power::Sleeping => self.woke_at = None,
                         _ if again && !checking => continue,
                         _ => due = true,
                     }
@@ -1705,30 +1794,34 @@ impl Supervisor {
                     continue;
                 }
             };
-            return slept_through(end, checking);
+            // An end that came across a sleep is the sleep's, signaled yet or not.
+            let slept = checking || self.outlasted().is_some();
+            return slept_through(end, slept);
         }
     }
 
     /// The Wake check: whether the link and the agent still answer after
-    /// this computer slept. It logs what it found either way.
+    /// this computer slept, unless the sleep outlasted the agent. It logs
+    /// what it found either way.
     async fn check_after_sleep(
         &mut self,
         agent: &Agent,
         session: &dyn Session,
     ) -> Result<(), AgentEnd> {
         let platform = self.platform().to_owned();
+        if self.outlasted_so_not_asked() {
+            return Err(AgentEnd::LinkLostInSleep);
+        }
         if !self.probe(session).await {
             tracing::info!("{platform}: the Wake check found the link gone");
-            return Err(slept_through(AgentEnd::LinkLost(LINK_LOST.into()), true));
+            return Err(AgentEnd::LinkLostInSleep);
         }
         match agent.ping(self.timings.ping_timeout).await {
             Ok(()) => {
                 tracing::info!("{platform}: the Wake check passed");
                 self.failures = 0;
                 // Still kept while asleep: the pages read nothing until it's connected.
-                if self.asleep.is_none() {
-                    self.heard_at = Some((self.timings.now)());
-                }
+                self.heard(self.asleep.is_some());
                 Ok(())
             }
             Err(CallError::Closed) => {
@@ -1743,12 +1836,12 @@ impl Supervisor {
     }
 }
 
-/// How an agent's service ended, said as found by the Wake check while
-/// `checking`: the computer slept through it.
-fn slept_through(end: AgentEnd, checking: bool) -> AgentEnd {
+/// How an agent's service ended, said as the sleep's when the computer
+/// `slept` through it.
+fn slept_through(end: AgentEnd, slept: bool) -> AgentEnd {
     match end {
-        AgentEnd::Exited if checking => AgentEnd::ExitedInSleep,
-        AgentEnd::LinkLost(_) if checking => AgentEnd::LinkLost(SLEPT_LINK.into()),
+        AgentEnd::Exited if slept => AgentEnd::ExitedInSleep,
+        AgentEnd::LinkLost(_) if slept => AgentEnd::LinkLostInSleep,
         end => end,
     }
 }
@@ -1765,7 +1858,7 @@ const LINK_LOST: &str = "Lost the connection.";
 const SLEPT_LINK: &str = "The connection didn’t survive sleep.";
 /// The Wake check's reason, as the card's strip says it (#586).
 const SLEPT: &str = "This computer slept, so ICMM is checking the connection.";
-/// How soon after a Wake check passes another signal is the same wake's.
+/// How soon after a wake is dealt with another signal is the same wake's.
 const SAME_WAKE: Duration = Duration::from_secs(30);
 /// Opening a channel and starting the agent on it; `hello` has its own timeout.
 const START_TIMEOUT: Duration = Duration::from_secs(30);

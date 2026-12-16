@@ -657,6 +657,8 @@ button.rail-step:hover .rail-title {
   white-space: nowrap;
 }
 .pv-c {
+  /* A parsed value is a table row's, so 14 px (#685); its row's label keeps 13. */
+  font-size: 14px;
   padding: 2px 20px 2px 0;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -867,22 +869,6 @@ h2.pn {
   translate: -3.2px -3.2px;
   border-width: 1.2px;
 }
-.data-chart .mark.bad {
-  background: var(--red);
-}
-.data-chart .mark.bad.held {
-  border-color: var(--red);
-  background: var(--bg);
-}
-.data-chart .bad-ring {
-  position: absolute;
-  width: 15px;
-  height: 15px;
-  translate: -7.5px -7.5px;
-  box-sizing: border-box;
-  border: 1.5px solid var(--red);
-  border-radius: 50%;
-}
 /*
  * One hit layer over a plot (#168): the pointer is on the point nearest it
  * along x, which draws as hovered. Each point is a button for the keyboard
@@ -918,9 +904,11 @@ h2.pn {
   outline: 2px solid var(--cobalt);
   outline-offset: 0;
 }
+/* A point's tip: one line each, unless it wraps to fit its card (#682). */
 .vtip {
   position: absolute;
   z-index: 2;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -934,6 +922,13 @@ h2.pn {
   color: var(--ink-3);
   white-space: nowrap;
   pointer-events: none;
+}
+/* Neither side of its point holds it whole: wrapped to the roomier one. */
+.vtip.wrap {
+  /* As wide as its max width allows, not only as wide as the plot leaves it. */
+  width: max-content;
+  white-space: normal;
+  text-wrap: balance;
 }
 .vtip b {
   font-family: var(--font-mono);
@@ -965,16 +960,6 @@ h2.pn {
   width: 6.4px;
   height: 6.4px;
   border-width: 1.2px;
-}
-.glyph.bad-ring {
-  width: 10px;
-  height: 10px;
-  border: 1.5px solid var(--red);
-  background: none;
-}
-.lg.bad,
-.hint .bad {
-  color: var(--red);
 }
 .hint.wide,
 .err.wide {
@@ -1084,7 +1069,7 @@ h2.pn {
   box-sizing: border-box;
 }
 .sgrid .c.k {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
 }
 /* The step table's issues, 8 px under its last row: its rows never grow (#191). */
@@ -1122,6 +1107,11 @@ h2.pn {
   font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
+}
+/* In the voltage command's rows, 14 px (#685); its fields keep theirs. */
+.sgrid .swept,
+.sgrid .unit {
+  font-size: 14px;
 }
 .swept .mono {
   color: var(--ink);

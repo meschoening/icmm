@@ -1,5 +1,6 @@
 /**
- * What Voltage dependence bounds make (CF01), on the builder:
+ * What Voltage dependence bounds make (CF01), on the builder and under
+ * the bounds on Config detail (#725):
  * "Midpoints −60 to +80 mV · widths up to 80 mV", its numbers in
  * mono.
  */

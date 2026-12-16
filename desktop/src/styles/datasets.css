@@ -53,7 +53,7 @@
   overflow-wrap: anywhere;
 }
 .ds-sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
 }
 .ds-sub .n {
@@ -61,7 +61,61 @@
 }
 .ds-protocols {
   min-width: 0;
-  padding-top: 2px;
+}
+/*
+ * A row's protocols (#681): their count on a text button at row size, over
+ * their names on one line, cut with … at the column's edge; open, the list
+ * takes the names' place and the row grows. The names and the list sit in
+ * under the count's words, past its chevron.
+ */
+.ds-pcell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 100%;
+}
+.ds-pbtn {
+  height: 25px;
+  margin: 0 -7px;
+  padding: 0 7px;
+  gap: 6px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.ds-pbtn svg {
+  flex-shrink: 0;
+}
+.ds-pbtn[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+.ds-pbtn:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 1px;
+}
+.ds-pnames {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 17px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ds-pdot {
+  margin: 0 6px;
+  font-family: var(--font-sans);
+  color: var(--ink-3);
+}
+.ds-pnames,
+.ds-pcell > .ds-plist {
+  margin-left: 18px;
+  max-width: calc(100% - 18px);
+}
+.ds-pcell > .ds-plist {
+  margin-top: 6px;
 }
 .ds-plist {
   display: grid;
@@ -69,6 +123,9 @@
   gap: 3px 14px;
   margin: 0;
   align-items: baseline;
+}
+.ds-plist[hidden] {
+  display: none;
 }
 .ds-plist-row {
   display: contents;
@@ -78,15 +135,14 @@
   font-size: 13px;
   color: var(--ink);
 }
+/* In the table's rows, 14 px (#685); Import's list of a file's protocols keeps 13. */
+.ds-table .ds-plist dt {
+  font-size: 14px;
+}
 .ds-plist dd {
   margin: 0;
   font-size: 14px;
   color: var(--ink-2);
-}
-/* "+ 27 more", under the templates past 6 protocols (#451, SF09). */
-.ds-plist-more {
-  margin: 3px 0 0 110px;
-  font-size: 14px;
 }
 .ds-runs {
   font-size: 14px;
@@ -107,7 +163,7 @@
   gap: 6px;
 }
 .ds-by {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
 }
 .ds-best-v {
@@ -136,6 +192,7 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  padding-top: 2px;
 }
 .ds-fail-what {
   margin: 0;
@@ -422,18 +479,6 @@
   margin: 0;
   min-width: 0;
 }
-.dd-protocol.asking {
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
-.dd-protocol.asking > .dd-proto-facts,
-.dd-protocol.asking > .dd-proto-fig {
-  grid-row: 2 / span 2;
-}
-.dd-remove {
-  grid-column: 1 / -1;
-  grid-row: 1;
-  margin-bottom: 16px;
-}
 /* The name has the column to itself; Edit protocol… and Remove… sit under the type line, on
    every protocol at every width (#528). */
 .dd-proto-head {
@@ -446,6 +491,53 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 10px;
+}
+/*
+ * Remove… asks in its buttons' row (#720): "Remove?", Keep it, Remove gvE, on one line in the
+ * 280 px column at 1200, so the protocol keeps its height. A name too long for the button
+ * shortens there; the heading above has it whole.
+ */
+.dd-rm-row {
+  flex-wrap: nowrap;
+  width: 0;
+  min-width: 100%;
+}
+.dd-rm-q {
+  flex: none;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.dd-rm-q:focus {
+  outline: none;
+}
+.dd-rm-row > .btn {
+  flex-shrink: 0;
+}
+.dd-rm-row > .btn-danger {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.dd-rm-row > .btn-danger .swap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+.dd-rm-row > .btn-danger .swap > span:first-child {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dd-rm-fail {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--red);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 .dd-proto-why {
   margin: 8px 0 0;
@@ -517,28 +609,35 @@
   color: var(--ink-3);
   min-width: 0;
 }
+/* A chart and its line; the column can shrink, so a line that can't wrap never widens it (#733). */
 .fig-body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
+/*
+ * The line under a chart is what's picked, alone (#733): one line that never wraps, so no
+ * pick changes the section's height. Words that can't fit end in an ellipsis.
+ */
 .fig-foot {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 2px 12px;
+  min-width: 0;
   font-size: 13px;
   color: var(--ink-3);
-}
-.fig-foot .grow {
-  flex-grow: 1;
-  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fig-foot .ink {
   color: var(--ink);
 }
+/* The readout's " · " and " ± " are sans between its mono numbers: a sans space is 4 px of air, a mono one 8. */
+.rdo .sep {
+  color: var(--ink);
+  word-spacing: 1px;
+}
 
-/* A chart: its plot inset for the axes' labels, 296 px tall. */
+/* A chart: its plot inset for the axes' labels and the x axis's name, 296 px tall. */
 .pts-chart {
   position: relative;
   height: 296px;
@@ -548,7 +647,21 @@
   left: 40px;
   right: 8px;
   top: 8px;
-  bottom: 24px;
+  bottom: 44px;
+}
+/* The x axis's name, centered on the plot under its ticks, on one line (#733). */
+.pts-chart .fax {
+  position: absolute;
+  left: 40px;
+  right: 8px;
+  bottom: 2px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-3);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pts-chart .gridline {
   position: absolute;
@@ -707,24 +820,38 @@
   color: var(--ink-2);
 }
 
-/* Change this dataset (#146): New protocol… and Delete dataset…, each with its line */
-.dd-change {
+/*
+ * Delete this dataset (#146, #728): the last section, one red panel with
+ * Delete dataset…; the panel itself asks, its answers where the button was (#720).
+ */
+.dd-delete {
   display: flex;
   flex-direction: column;
   gap: 2px;
   margin-top: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
 }
-.dd-change h2 {
-  margin: 0 0 6px;
+/* Compound, so it outranks `.dd-ask`'s row, which comes after it. */
+.dd-ask.dd-delete-panel {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-2);
 }
-.dd-change-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 0;
+.dd-delete-panel h2 {
+  margin: 0;
+  line-height: inherit;
+}
+.dd-delete-panel .btn {
+  margin-top: 10px;
+}
+.dd-delete-panel .dd-ask-actions {
+  margin-top: 10px;
+  padding-top: 0;
+}
+.dd-delete-panel .dd-ask-actions .btn {
+  margin-top: 0;
 }
 
 /* A change that asks first, in place: Remove… across its protocol, Delete dataset… here */
@@ -736,9 +863,6 @@
   border-radius: 10px;
   background: var(--red-soft);
   border: 1px solid color-mix(in srgb, var(--red) 22%, var(--red-soft));
-}
-.dd-change .dd-ask {
-  margin-top: 6px;
 }
 .dd-ask-text {
   flex-grow: 1;
@@ -1021,7 +1145,7 @@ a.dd-run.dd-run-best:hover {
   color: var(--red);
 }
 .dd-run-id {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
 }
 .dd-run-name {
@@ -1035,7 +1159,7 @@ a.dd-run.dd-run-best:hover {
   color: var(--ink-3);
 }
 .dd-run-prog .mono {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 .dd-run-num {
@@ -1048,7 +1172,7 @@ a.dd-run.dd-run-best:hover {
   gap: 10px;
 }
 .dd-run-tag {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--cobalt);
 }

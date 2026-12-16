@@ -66,7 +66,7 @@ export function DatasetRuns({ id, name }: { id: string | undefined; name: string
     <section aria-labelledby="runs-h" className="ds-runs-list">
       <div className="dd-runs-head">
         <h2 id="runs-h" className="label" tabIndex={-1}>
-          Runs fit to {called}
+          Runs fit to {name === undefined ? called : <span className="mono">{name}</span>}
         </h2>
         {id !== undefined && runs !== undefined && runs.runs > 0 && (
           <Link to="/runs" search={{ dataset: id }} className="link dd-runs-all">

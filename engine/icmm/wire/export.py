@@ -1,5 +1,6 @@
-"""Exporting a start from its page (#344, #336 decision 7): its parameters, and its fit with its
-traces, written by the desktop's **Host engine** where the user chose (ADR-0013, ADR-0015).
+"""Exporting a start from its page (#344, #336 decision 7): its parameters, its fit with its
+traces, and its **Fitted model** (#666, ADR-0024), written by the desktop's **Host engine**
+where the user chose (ADR-0013, ADR-0015).
 
 Both are computed from what simulating the start reads, `read_start_fit` and
 `read_dataset_revision`: its raw best **Parameters**, shown canonical (ADR-0007), and its scores
@@ -49,6 +50,20 @@ class WriteParametersParams(WireModel):
     dataset: DatasetContent | None
     """The run's revision, as `read_dataset_revision` read it; `null` where this ICMM can't
     read it, which leaves its protocols without their weights, named by `run`."""
+    fit: StartFit
+    """As `read_start_fit` read it."""
+    start: ExportedStart
+    run: ExportedRun
+
+
+class WriteModelParams(WireModel):
+    path: str
+    """Where to write the **Fitted model**, as `choose_export_file` answered. Its name's ending
+    is its format: `.cellml`, `.m` (MATLAB), `.hpp` (C++) or `.py`. A leading `~/` is the home
+    folder."""
+    dataset: DatasetContent | None
+    """The run's revision, as `read_dataset_revision` read it, for whether its data set how
+    large the open probability is; `null` where this ICMM can't read it."""
     fit: StartFit
     """As `read_start_fit` read it."""
     start: ExportedStart

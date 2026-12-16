@@ -78,13 +78,20 @@
 .prm-curve {
   height: 84px;
 }
+/* Column heads (`.th`, #723); a part's symbol and its range's ends stay the data face. */
 .prm-kind,
 .prm-phead {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-3);
   text-align: left;
+}
+.prm-name,
+.prm-ends,
+.prm-phead .mono {
+  font-family: var(--font-mono);
+  font-weight: 400;
 }
 .prm-curvename {
   grid-column: 1 / -1;
@@ -128,12 +135,16 @@
   padding: 0 8px;
   background: var(--cobalt-soft);
 }
+/* Its note, on one line at every width: centered on the gap between the two parts, since it
+   holds for both, and no values (#656). */
 .prm-note {
   grid-column: 2 / -1;
-  font-size: 13px;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  font-size: 14px;
   color: var(--ink-2);
-  /* It wraps rather than cut at 1200 (#449's SF06). */
-  text-wrap: pretty;
+  white-space: nowrap;
 }
 .prm-note b {
   font-weight: 500;

@@ -82,6 +82,7 @@ export function useExport(shown: Shown | undefined, blocker: string | undefined)
   );
   return {
     working,
+    opening: dialog.gray,
     button,
     start: () => void press(),
     outcome:

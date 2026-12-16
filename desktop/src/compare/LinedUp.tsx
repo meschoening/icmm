@@ -256,8 +256,7 @@ function Table({
           <StateGlyph state={rows.open} open />
         </span>
         <span role="cell" className="cmp-lunote">
-          <b>Open state</b> · the reference: its favorability and voltage sensitivity are{" "}
-          <span className="n">0</span>, and every other state’s are read against them.
+          <b>Open state</b> · the reference
         </span>
       </div>
       {rows.states.map((s) => (

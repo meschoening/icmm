@@ -325,7 +325,8 @@
 .cmp .srow {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* 6, not 8, so a dataset's note still fits beside a 14 px RMSE (#685). */
+  gap: 6px;
   height: 28px;
   border-bottom: 1px solid var(--line);
 }
@@ -334,7 +335,7 @@
 }
 .cmp .srow .sl {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 .cmp .srow .sn {
@@ -348,7 +349,7 @@
 }
 .cmp .srow .sv {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 .cmp .srow .sv.lo {
@@ -447,7 +448,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
   white-space: nowrap;
   color: var(--ink-2);
@@ -577,6 +578,10 @@
   font-size: 13px;
   color: var(--ink-2);
   white-space: nowrap;
+}
+/* Per candidate, a Parameters row's id is a table's 14 px (#685); the spread's stays 13. */
+.cmp-prow .cmp-whoid .mono {
+  font-size: 14px;
 }
 .cmp-basis {
   padding-left: 28px;
@@ -735,11 +740,19 @@
 .cmp-luh > span {
   padding-bottom: 7px;
 }
+/* Column heads (`.th`, #723); a part's symbol, a candidate's letter and a range's ends stay data. */
 .cmp-lukind,
 .cmp-luk {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
+  font-weight: 500;
   color: var(--ink-3);
+}
+.cmp-lupn,
+.cmp-lul,
+.cmp-luends {
+  font-family: var(--font-mono);
+  font-weight: 400;
 }
 .cmp-luk {
   display: grid;
@@ -791,11 +804,13 @@
   display: flex;
   align-items: center;
 }
+/* The open state's note, centered on the gap between the two parts (#656). */
 .cmp-lunote {
   grid-column: 2 / -1;
   overflow: hidden;
+  text-align: center;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -813,12 +828,15 @@
 }
 .cmp-luspr {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
   color: var(--ink-2);
   white-space: nowrap;
 }
 .cmp-luh .cmp-luspr {
+  /* A column head, so 13 px under its rows' 14 (#685), in a column head's face (#723). */
+  font-family: var(--font-sans);
+  font-size: 13px;
   color: var(--ink-3);
   /* Its word is wider than the column: it takes half the gap before it (#449's SF06). */
   margin-left: -6px;

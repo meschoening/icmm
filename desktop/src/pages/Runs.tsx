@@ -432,12 +432,12 @@ function Lists({
         <section aria-labelledby="runs-inflight" className="runs-section">
           <div className="runs-section-head">
             <h2 id="runs-inflight" className="label">
-              In flight
+              Ongoing
             </h2>
             <span className="mono runs-count">{inFlight.length.toLocaleString("en-US")}</span>
             {cap_ !== undefined && <span className="runs-cap">{cap_}</span>}
           </div>
-          <div className="runs-box" role="table" aria-label="Runs in flight">
+          <div className="runs-box" role="table" aria-label="Ongoing runs">
             <div className="igrid runs-colhead" role="row">
               <span className="th" role="columnheader">
                 Status

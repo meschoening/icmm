@@ -365,7 +365,7 @@ export function SshFormCard({
                 : "ICMM forgets how to reach it from this computer. "}
               Nothing on {platform.name} is deleted. Its datasets, configs and runs stay in{" "}
               <span className="mono">{platform.data_folder}</span>
-              {live ? ", and runs in flight keep going." : "."}
+              {live ? ", and ongoing runs carry on." : "."}
               {launch && " ICMM won’t connect when it opens until you choose another platform."}
             </span>
           </div>

@@ -50,7 +50,6 @@ import {
   type InterpolationForm,
   type Made,
 } from "../points";
-import { outOfRangeOf, useRangeFix } from "../rangeFix";
 import { useDatasetIssues } from "../queries";
 import { pointsOf, TEMPLATE_LABELS, type SheetRead } from "../sheets";
 import {
@@ -58,7 +57,7 @@ import {
   defaultsTally,
   measureFact,
   measureWords,
-  outOfRangeWords,
+  heldWords,
   templateLabel,
 } from "../words";
 import { SweepsChart, TemplateGlyph, type DrawnStep, type Swept } from "./charts";
@@ -246,8 +245,6 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
     [made.protocol, p.dataset, p.others, index],
   );
   const checked = useDatasetIssues(content, sv?.datasetId ?? null);
-  const range = outOfRangeOf(checked.issues ?? [], index, points);
-  const fix = useRangeFix(p.dataset, range === null ? null : made.protocol, made.read.logOffered);
   const failed = making.failed.get("draft");
   const template: Template | undefined = checked.templates?.[index];
   // Its own issues, and the dataset's one that every point is held out.
@@ -428,9 +425,7 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
               )}
               {save.bubble}
             </div>
-            {defaults.length > 0 && (
-              <span className="astat">{defaultsTally(defaults.length)}</span>
-            )}
+            {defaults.length > 0 && <span className="astat">{defaultsTally(defaults.length)}</span>}
           </div>
         </div>
       </section>
@@ -648,16 +643,7 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
                 points={points}
                 picked={picked}
                 issue={byKey.get("interpolation")}
-                range={
-                  range !== null && fix !== undefined
-                    ? outOfRangeWords(
-                        range.points.map((pt) => ({ ...pt, unit: words.unit })),
-                        range.rule,
-                        fix ?? {},
-                        draft.name,
-                      )
-                    : undefined
-                }
+                held={heldWords(current ? draft.made!.held : [], words.unit)}
                 onChange={(change: Partial<InterpolationForm>) =>
                   edit({ interp: { ...draft.interp, ...change } })
                 }
@@ -795,7 +781,6 @@ export function ProtocolBuilder(p: ProtocolBuilderProps) {
             mStep={mStep}
             template={template ?? "custom"}
             ring={swept.one !== null ? sweeps[hiAt] : undefined}
-            outOfRange={new Set(range?.points.map((pt) => pt.x))}
             onSwitch={(x) => remark((pts) => switchedAt(pts, x))}
             words={words}
             change={{ ...change, onPress: sv && (() => sv.change.press(template)) }}

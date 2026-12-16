@@ -2,7 +2,8 @@
  * The Parameters rows as a table (#41, built in #287): State, Edge and
  * Voltage dependence curve heads, each part's title with its name and the
  * range its strip spans; the open state's row, tinted, first among the
- * states; a row per other state and per edge, each labeled with its glyph as
+ * states, with one short note centered across both parts and no values
+ * (#656); a row per other state and per edge, each labeled with its glyph as
  * the topology drawing draws it.
  *
  * A page draws each part itself, with its own strip: Topology every finished
@@ -39,8 +40,6 @@ export interface ParameterRowsProps {
   ranges: readonly ParameterRange[];
   /** The table's name: whose parameters, against what. */
   label: string;
-  /** The open state's row, after its glyph. */
-  openNote: ReactNode;
   /** One part's cells, as CSS grid columns: Topology's are its strip and its spread. */
   columns: string;
   /** How many of those cells come before the strip. */
@@ -59,7 +58,6 @@ export function ParameterRows({
   rows,
   ranges,
   label,
-  openNote,
   columns,
   before = 0,
   after,
@@ -155,7 +153,7 @@ export function ParameterRows({
           <StateGlyph state={rows.open} open />
         </span>
         <span role="cell" className="prm-note">
-          {openNote}
+          <b>Open state</b> · the reference
         </span>
       </div>
       {rows.states.map((s) => (
@@ -218,8 +216,23 @@ export function ParameterRows({
             </span>
             <span aria-hidden="true" />
             {pair(
-              { title: "a · half-way at −a", ref: rows.a },
-              { title: "b · most of its change within ±b", ref: rows.b },
+              {
+                title: (
+                  <>
+                    <span className="mono">a</span> · half-way at <span className="mono">−a</span>
+                  </>
+                ),
+                ref: rows.a,
+              },
+              {
+                title: (
+                  <>
+                    <span className="mono">b</span> · most of its change within{" "}
+                    <span className="mono">±b</span>
+                  </>
+                ),
+                ref: rows.b,
+              },
             )}
           </div>
           <div role="row" className="prm-row">

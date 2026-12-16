@@ -551,7 +551,6 @@ export function NewDatasetPage() {
             forms={forms}
             issues={issues}
             stale={stale}
-            content={draft?.content ?? null}
             points={pointControls}
             edits={edits}
             setEdits={setEdits}

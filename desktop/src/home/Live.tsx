@@ -101,7 +101,7 @@ export function Live({
         </Link>
       </div>
       {cards.length === 0 && (
-        <p className="home-none">Nothing in flight.</p>
+        <p className="home-none">Nothing running or waiting.</p>
       )}
       {cards.map((r) =>
         r.canceling !== null ? (
@@ -138,7 +138,7 @@ export function Live({
       )}
       {restCount > 0 && (
         <div className="home-more">
-          <span>{restCount.toLocaleString("en-US")} more in flight:</span>
+          <span>{restCount.toLocaleString("en-US")} more ongoing:</span>
           {rest.map((r) => (
             <span key={r.id} className="home-more-run">
               <span

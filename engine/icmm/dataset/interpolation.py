@@ -5,6 +5,10 @@ with its default not-a-knot ends. The engine depends on pydantic alone, so the s
 out here the way scipy builds it: each knot's slope from one tridiagonal system, then a cubic
 Hermite piece per gap. `tests/fixtures/interpolation` holds the lab's output it reproduces.
 
+A value the spline puts past its measure's range is held in range, so that it passes the dataset's
+checks. A peak or a time to peak is held at the range's edge. A decay time the check refuses is
+held one time resolution inside 0 and the duration, where that leaves room (`ValueRange`).
+
 The desktop's engine runs it for the Dataset wizard's preview; the agent never does (ADR-0013).
 """
 
@@ -13,6 +17,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_right
 from collections.abc import Callable, Sequence
+from typing import NamedTuple
 
 from icmm.dataset.checks import (
     LOG_X_NEEDS_POSITIVE_X,
@@ -20,6 +25,7 @@ from icmm.dataset.checks import (
     REPEATED_X,
     DatasetError,
     Issue,
+    value_range,
 )
 from icmm.dataset.model import MAX_POINTS_PER_GAP, Point, Protocol
 
@@ -28,31 +34,53 @@ X_DECIMALS = 4
 too narrow for that keeps its exact x, where the script would have repeated one."""
 
 
-def interpolate(protocol: Protocol) -> Protocol:
-    """`protocol` with its interpolated points made afresh from its measured ones.
+class Held(NamedTuple):
+    """An interpolated point whose spline value was past its measure's range."""
+
+    x: float
+    spline: float
+    """What the spline gives at `x`."""
+    value: float
+    """The value it's held at."""
+
+
+class Interpolated(NamedTuple):
+    protocol: Protocol
+    held: list[Held]
+    """Its interpolated points held in range, in x order."""
+
+
+def interpolate(protocol: Protocol) -> Interpolated:
+    """`protocol` with its interpolated points made afresh from its measured ones, and those of
+    them held in their measure's range.
 
     Raises `DatasetError` when the spline can't be drawn: a repeated x, a log x-axis with an
     x at or below 0, or a draft's points per gap outside 1 to 10. Each issue's path is within the
     protocol. A drawn spline can still break the dataset's limits, with more than 1,000 points or
-    a value past its measure's range; `validate_dataset` says where.
+    a decay time whose range has no room; `validate_dataset` says where.
     """
     measured = sorted((p for p in protocol.points if not p.interpolated), key=lambda p: p.x)
     if not protocol.interpolation.enabled:
-        return protocol.model_copy(update={"points": measured})
+        return Interpolated(protocol.model_copy(update={"points": measured}), [])
     _check(protocol, measured)
     if len(measured) < 2:
-        return protocol.model_copy(update={"points": measured})
+        return Interpolated(protocol.model_copy(update={"points": measured}), [])
     xs = [p.x for p in measured]
     axis: Callable[[float], float] = math.log if protocol.interpolation.log_x else float
     spline = _not_a_knot([axis(x) for x in xs], [p.value for p in measured])
+    bounds = value_range(protocol)
     m = protocol.interpolation.points_per_gap
     added: list[Point] = []
+    held: list[Held] = []
     for left, right in zip(xs, xs[1:], strict=False):
         for x in _gap_xs(left, right, m):
             y = spline(axis(x))
-            added.append(Point(x=x, value=y, sd=None, validation=False, interpolated=True))
+            value = y if bounds is None else bounds.hold(x, y)
+            if value != y:
+                held.append(Held(x=x, spline=y, value=value))
+            added.append(Point(x=x, value=value, sd=None, validation=False, interpolated=True))
     points = sorted(measured + added, key=lambda p: p.x)
-    return protocol.model_copy(update={"points": points})
+    return Interpolated(protocol.model_copy(update={"points": points}), held)
 
 
 def _gap_xs(left: float, right: float, m: int) -> list[float]:

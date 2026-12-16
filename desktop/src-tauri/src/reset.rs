@@ -276,6 +276,15 @@ mod tests {
             std::fs::write(logs.join(name), "a line\n").unwrap();
         }
         std::fs::set_permissions(&logs, std::fs::Permissions::from_mode(0o555)).unwrap();
+        // Root writes in a read-only folder anyway (CI's Linux containers run as root), so
+        // there's nothing that can't be deleted to test.
+        let probe = logs.join("probe");
+        if std::fs::write(&probe, "").is_ok() {
+            std::fs::remove_file(&probe).unwrap();
+            std::fs::set_permissions(&logs, std::fs::Permissions::from_mode(0o755)).unwrap();
+            eprintln!("skipped: a read-only folder takes writes here, as root's do");
+            return;
+        }
 
         let failure = delete_logs(&logs).unwrap_err();
         std::fs::set_permissions(&logs, std::fs::Permissions::from_mode(0o755)).unwrap();

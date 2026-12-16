@@ -242,7 +242,14 @@ jobs:
             echo "::error::Apple's notary service didn't accept the DMG."
             exit 1
           fi
-          xcrun stapler staple "$dmg"
+          # The ticket comes from Apple's CloudKit, which a runner sometimes can't reach for a
+          # moment (v1.0.0's x64 leg: DNS error -1003 right after an accepted notarization).
+          for try in 1 2 3 4 5; do
+            if xcrun stapler staple "$dmg"; then break; fi
+            if [[ $try -eq 5 ]]; then echo "::error::stapler couldn't staple the DMG's ticket."; exit 1; fi
+            echo "Stapling failed (try $try of 5); trying again in $((try * 30)) s."
+            sleep $((try * 30))
+          done
           xcrun stapler validate "$dmg"
       - name: Name each package in the .deb's Depends once (Linux)
         # Tauri appends libwebkit2gtk-4.1-0 unversioned after the config's (>= 2.50) one.

@@ -172,32 +172,76 @@ export function UnreadableLine({ run: r, revision }: { run: Run; revision: Revis
   );
 }
 
+/**
+ * The stage line across the full width (#658). Three stages read as a line of
+ * names: each stage's time and name sit on the rail after its dot, the line
+ * running between them, and the last mirrored at the right edge. More stages
+ * space their dots evenly from edge to edge, each stage's text under its dot
+ * up to the next, the last gap halved between the last two and the last
+ * stage's text flush right.
+ */
 export function Stages({ stages }: { stages: StageView[] }) {
+  const names = stages.length === 3;
   return (
     <ol
       aria-label="Stages"
-      className="rd-stages"
-      style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+      className={names ? "rd-stages rd-stages-names" : "rd-stages"}
+      style={
+        names
+          ? undefined
+          : { gridTemplateColumns: `repeat(${Math.max(1, 2 * (stages.length - 1))}, minmax(0, 1fr))` }
+      }
     >
-      {stages.map((s, i) => (
-        <li key={i} className="rd-stage">
-          <span className="rd-rail" aria-hidden="true">
+      {stages.map((s, i) => {
+        const last = i === stages.length - 1;
+        const node = (
+          <span className="rd-dot" aria-hidden="true">
             <span className={`rd-node rd-node-${s.node}`} />
-            <span className={`rd-line rd-line-${s.line}`} />
           </span>
-          <span className="rd-stage-text">
-            <span className={s.tone === undefined ? "rd-stage-name" : `rd-stage-name rd-${s.tone}`}>
-              {s.time !== "" && (
+        );
+        const line = <span className={`rd-line rd-line-${s.line}`} aria-hidden="true" />;
+        const name = (
+          <span className={s.tone === undefined ? "rd-stage-name" : `rd-stage-name rd-${s.tone}`}>
+            {s.time !== "" && (
+              <>
+                <span className="mono rd-stage-time">{wholeDate(s.time)}</span>{" "}
+              </>
+            )}
+            {s.name}
+          </span>
+        );
+        const what = <span className="rd-stage-what">{unbroken(s.detail)}</span>;
+        return names ? (
+          <li key={i} className="rd-stage">
+            <span className="rd-stage-head">
+              {last ? (
                 <>
-                  <span className="mono rd-stage-time">{s.time}</span>{" "}
+                  {name}
+                  {node}
+                </>
+              ) : (
+                <>
+                  {node}
+                  {name}
+                  {line}
                 </>
               )}
-              {s.name}
             </span>
-            <span className="rd-stage-what">{unbroken(s.detail)}</span>
-          </span>
-        </li>
-      ))}
+            {what}
+          </li>
+        ) : (
+          <li key={i} className="rd-stage">
+            <span className="rd-rail" aria-hidden="true">
+              {node}
+              {!last && line}
+            </span>
+            <span className="rd-stage-text">
+              {name}
+              {what}
+            </span>
+          </li>
+        );
+      })}
     </ol>
   );
 }

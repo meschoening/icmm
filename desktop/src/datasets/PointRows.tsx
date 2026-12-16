@@ -5,10 +5,11 @@
  *
  * Interpolate is a switch; on, points per gap is a `.stepper` (1 to 10),
  * the trade-off is said under it, and a log x-axis is offered while every x
- * is above 0. Interpolated points out of their measure's range say so, with
- * the fix that works. Validation proposes its share of the points, a
- * `.stepper` from 5 to 50 % in 5 % steps (#166), counts the protocol's
- * validation points, with Redraw (a fresh proposal) and None.
+ * is above 0. Interpolated points the spline put past their measure's range
+ * are held in range, and a line says so (#683). Validation proposes its
+ * share of the points, a `.stepper` from 5 to 50 % in 5 % steps (#166),
+ * counts the protocol's validation points, with Redraw (a fresh proposal)
+ * and None.
  *
  * Changing live interpolation settings or changing the share
  * redraws the validation points: over points picked by hand, it asks in
@@ -90,7 +91,7 @@ export function InterpolateRow({
   picked,
   issue,
   checking = false,
-  range,
+  held,
   onChange,
 }: {
   name: string;
@@ -106,8 +107,8 @@ export function InterpolateRow({
   issue?: string;
   /** The issue is the checks' last answer, asked again (#424 KF21). */
   checking?: boolean;
-  /** Its interpolated points out of range, and the fix (`outOfRangeWords`). */
-  range?: string;
+  /** Its interpolated points held in their measure's range (`heldWords`). */
+  held?: string;
   onChange: (change: Partial<InterpolationForm>) => void;
 }) {
   const added = points.filter((p) => p.interpolated).length;
@@ -241,11 +242,7 @@ export function InterpolateRow({
             <span className="hint">suits x spaced by doubling, like gap lengths</span>
           </span>
         )}
-        {range !== undefined && (
-          <p className="err wide" role="alert">
-            {range}
-          </p>
-        )}
+        {held !== undefined && <span className="hint wide">{held}</span>}
         {pending !== null && (
           <RedrawAsk
             held={picked}

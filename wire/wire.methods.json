@@ -1,6 +1,6 @@
 {
-  "protocol": "1.72",
-  "schema_hash": "a5ae556186dc068707f52520a29765d1c75813e55ab9bf1db63ae110ce685b10",
+  "protocol": "1.75",
+  "schema_hash": "0b94e248191d4bfcf7ad991f402f98a990f90105917ec78e3de32ad540a3ff24",
   "max_line_bytes": 16777216,
   "methods": [
     {
@@ -967,7 +967,7 @@
       "kind": "desktop",
       "command": true,
       "params": "RegenerateDatasetParams",
-      "result": "DatasetContent",
+      "result": "RegeneratedDataset",
       "event": null,
       "errors": [
         "invalid",
@@ -975,7 +975,7 @@
       ],
       "timeout_ms": null,
       "async": true,
-      "doc": "The Dataset wizard's edit, on this computer's engine whatever the Active platform (ADR-0013): `after`, with each protocol whose measured points or interpolation differ from `before`'s interpolated afresh and its split proposed again (ADR-0011). A spline that can't be drawn is `invalid`, each issue at its path under `after`."
+      "doc": "The Dataset wizard's edit, on this computer's engine whatever the Active platform (ADR-0013): `after`, with each protocol whose measured points or interpolation differ from `before`'s interpolated afresh and its split proposed again (ADR-0011), and the interpolated points it held in their measure's range. One whose held range alone moved is interpolated again and keeps its marks. A spline that can't be drawn is `invalid`, each issue at its path under `after`."
     },
     {
       "name": "propose_split",
@@ -1695,6 +1695,21 @@
       "timeout_ms": null,
       "async": true,
       "doc": "Export parameters…'s write, on this computer's engine (#344): a start's topology, its parameters canonical and named (ADR-0007) with how to read them, its RMSEs and Cost as its worker stored them, and its run's settings, seed, engine and dataset revision, as JSON or, for a name ending `.csv`, CSV; replaced only once it's written in full; or the OS's words for why it couldn't. A path `choose_export_file` didn't answer, or a start this engine can't read, is `invalid`."
+    },
+    {
+      "name": "write_model",
+      "kind": "desktop",
+      "command": true,
+      "params": "WriteModelParams",
+      "result": "WrittenFile",
+      "event": null,
+      "errors": [
+        "invalid",
+        "internal"
+      ],
+      "timeout_ms": null,
+      "async": true,
+      "doc": "Export model's write, on this computer's engine (#666, ADR-0024): a start's **Fitted model** as a file a whole-cell model takes as a current's gating, in the format its name ends with: CellML 1.0 (`.cellml`), a MATLAB function file (`.m`), a C++ header (`.hpp`) or a Python module (`.py`). It states every rate as a function of voltage in its own numbers, one equation a state and the open probability, with where it came from in its header; the code files add the occupancies at rest and one backward Euler step. Replaced only once it's written in full; or the OS's words for why it couldn't. A path `choose_export_file` didn't answer, a name with another ending, or a start this engine can't read, is `invalid`."
     },
     {
       "name": "write_fit",

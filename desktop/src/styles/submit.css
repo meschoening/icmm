@@ -83,11 +83,22 @@
 .sub-card-top {
   position: relative;
 }
+/*
+ * The name, its fact and the buttons' labels on one baseline (#693, the canvas's `.headrow`).
+ * A live status takes its baseline from its words, its glyph centered on them; `.st` stays
+ * centered everywhere else.
+ */
 .sub-card-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 14px;
   min-width: 0;
+}
+.sub-card-head .st {
+  align-items: baseline;
+}
+.sub-card-head .st .g {
+  align-self: center;
 }
 .sub-name {
   min-width: 0;

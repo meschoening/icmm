@@ -1,6 +1,6 @@
 /**
  * The app's header bar: brand, the five sections, search (the command
- * palette, also ⌘K, which while blocked shows its reason as a press does),
+ * palette, also its shortcut, which while blocked shows its reason as a press does),
  * the connection pill and Settings. Sections that need a
  * connection are blocked, with the reason, until there is one, and while its
  * Data folder isn't set up. Results waits for the first run. Once a session's
@@ -10,14 +10,17 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 import { useFirstLaunch } from "../home/firstRun";
-import { isMac, shortcutLabel } from "../platform";
+import { shortcutLabel } from "../platform";
 import { usePlatforms } from "../settings/commands";
+import { usePreferences } from "../settings/preferences";
 import { inSentence } from "../setup/form";
 import { usePlatformSettings, useSetup } from "../setup/queries";
 import { useBlocker } from "../ui/blocker";
 import { connectionBlocker, heardAtOf, useConnection } from "./connection";
 import { ConnectionPill } from "./ConnectionPill";
 import { LogoMark, SearchIcon, SettingsIcon } from "./icons";
+import { Keys } from "./Keys";
+import { ariaKeys, presses, shortcutInUse } from "./searchShortcut";
 
 /**
  * The current section's look. The query doesn't count toward "current": it
@@ -54,14 +57,21 @@ function Section({
   );
 }
 
-/** Search, and ⌘K (Ctrl K elsewhere) from anywhere: the command palette, once it can open. */
+/**
+ * Search, and its shortcut from anywhere (⌘K, Ctrl K elsewhere, until
+ * Settings changes it; none when it's off): the command palette, once it can open.
+ */
 function Search({ blocker, onOpen }: { blocker: string | undefined; onOpen: () => void }) {
   const b = useBlocker(blocker);
   const button = useRef<HTMLButtonElement>(null);
   const explain = b.explain;
+  const shortcut = shortcutInUse(usePreferences().data);
+  const shift = shortcut?.shift;
+  const key = shortcut?.key;
   useEffect(() => {
+    if (shift === undefined || key === undefined) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "k" || !(isMac() ? e.metaKey : e.ctrlKey) || e.altKey) return;
+      if (!presses(e, { shift, key })) return;
       e.preventDefault();
       // Not over another dialog.
       if (document.querySelector("[aria-modal=true]")) return;
@@ -72,7 +82,7 @@ function Search({ blocker, onOpen }: { blocker: string | undefined; onOpen: () =
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [blocker, onOpen, explain]);
+  }, [blocker, onOpen, explain, shift, key]);
   return (
     <>
       <button
@@ -80,6 +90,7 @@ function Search({ blocker, onOpen }: { blocker: string | undefined; onOpen: () =
         type="button"
         className="search"
         aria-haspopup="dialog"
+        aria-keyshortcuts={shortcut === null ? undefined : ariaKeys(shortcut)}
         {...b.props}
         onClick={(e) => {
           b.props.onClick(e);
@@ -88,7 +99,11 @@ function Search({ blocker, onOpen }: { blocker: string | undefined; onOpen: () =
       >
         <SearchIcon />
         <span className="search-text">Search or jump to…</span>
-        <span className="kbd">{shortcutLabel("K")}</span>
+        {shortcut !== null && (
+          <span className="kbd">
+            <Keys shortcut={shortcut} />
+          </span>
+        )}
       </button>
       {b.bubble}
     </>

@@ -398,7 +398,7 @@ function SheetRow({
                 return (
                   <div role="columnheader" className="pv-h" key={column}>
                     <span className="pv-k">
-                      <span>{spec?.label ?? "Unmatched"}</span>
+                      <span className="th">{spec?.label ?? "Unmatched"}</span>
                       <span className="tok">{spec?.token ?? read.columns[column].name}</span>
                       {recoveryX(spec) && (
                         <select

@@ -543,7 +543,7 @@ function Shown({
     num_states: run.num_states,
   };
   const held = selection.has(pickKey(pick));
-  const saving = useSave();
+  const saving = useSave(`${run.id}/${segment}/${n}`);
   // Settings' Mark still-improving starts (#234).
   const marking = usePreferences().data?.mark_still_improving === true;
   const budget = budgetOf(run);
@@ -726,7 +726,9 @@ function Shown({
         <dl className="sp-tiles">
           {tilesOf(phase, c, finished, segment, standing).map((tile) => (
             <div key={tile.label} className="sp-tile">
-              <dt className="term">{tile.label}</dt>
+              <dt className="th">
+                {tile.labelParts === undefined ? tile.label : <Said parts={tile.labelParts} />}
+              </dt>
               <dd>
                 <Said parts={tile.parts} />
                 {tile.bar !== undefined && (
@@ -1438,9 +1440,27 @@ function DriftNotice({
           aria-label={`Stored and redrawn RMSE of ${drift.protocols.join(", ").replace(/, ([^,]*)$/, " and $1")}`}
         >
           <div role="row" className="sp-dth">
-            <span role="columnheader">Protocol</span>
-            <span role="columnheader">Stored{scored === undefined ? "" : ` · ICMM ${scored}`}</span>
-            <span role="columnheader">Redrawn{drawn === undefined ? "" : ` · ICMM ${drawn}`}</span>
+            <span role="columnheader" className="th">
+              Protocol
+            </span>
+            <span role="columnheader" className="th">
+              Stored
+              {scored !== undefined && (
+                <>
+                  {" "}
+                  · ICMM <span className="mono">{scored}</span>
+                </>
+              )}
+            </span>
+            <span role="columnheader" className="th">
+              Redrawn
+              {drawn !== undefined && (
+                <>
+                  {" "}
+                  · ICMM <span className="mono">{drawn}</span>
+                </>
+              )}
+            </span>
           </div>
           {rows.map((r) => (
             <div key={r.name} role="row">
@@ -1782,12 +1802,6 @@ function ParametersSection({
           rows={rows}
           ranges={shown.ranges}
           label={`Parameters of start ${n} against ${against.label}`}
-          openNote={
-            <>
-              <b>Open state</b> · the reference: its favorability and voltage sensitivity are{" "}
-              <span className="n">0</span>, and every other state’s are read against them.
-            </>
-          }
           columns="72px minmax(0, 1fr) 52px"
           before={1}
           after={
@@ -2069,10 +2083,10 @@ function RatesBox({
               Edge
             </span>
             <span role="columnheader" className="th sp-num">
-              i → j
+              <span className="mono">i → j</span>
             </span>
             <span role="columnheader" className="th sp-num">
-              j → i
+              <span className="mono">j → i</span>
             </span>
           </div>
           {(rates.data?.rates ?? []).map((r) => (

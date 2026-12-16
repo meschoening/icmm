@@ -4,11 +4,11 @@
  * sentence, and the decay window's presets and sentence (#50).
  */
 import type { TemplateName } from "../wire/templates.gen";
-import type { Issue, Measure, Template } from "../wire/types.gen";
+import type { HeldPoint, Issue, Measure, Template } from "../wire/types.gen";
 import type { BuilderStep } from "./builder/model";
 import { defaultsOf, fieldAt, type Field, type ProtocolForm } from "./draft";
 import { count, fixed, joinAnd } from "./format";
-import { keepOneTrain, outOfRangeAt } from "./points";
+import { keepOneTrain } from "./points";
 import { TEMPLATE_LABELS } from "./sheets";
 
 export type StepId = "source" | "sheets" | "protocols" | "review";
@@ -41,32 +41,6 @@ function where(key: string): string {
   return FIELD_WORDS[key] ?? key;
 }
 
-/** Whether `issue` is about an interpolated point's value: one out of its measure's range. */
-export function outOfRange(issue: Issue, forms: ProtocolForm[]): boolean {
-  return outOfRangeAt(issue, (i) => forms[i]?.points) !== null;
-}
-
-/** The first protocol with interpolated points out of range: how many, its name and index, and its issues. */
-function rangeOf(forms: ProtocolForm[], issues: Issue[]) {
-  const out = issues.flatMap((i) => {
-    const at = outOfRangeAt(i, (k) => forms[k]?.points);
-    return at === null ? [] : [{ at, issue: i }];
-  });
-  if (out.length === 0) return null;
-  const first = out[0].at.protocol;
-  const mine = out.filter((o) => o.at.protocol === first);
-  return {
-    protocol: first,
-    text: `${count(mine.length, "point")} out of range · ${forms[first]?.name ?? ""}`,
-    issues: mine.map((o) => o.issue),
-  };
-}
-
-/** The first protocol with interpolated points out of range: how many, and its name. */
-export function rangeStatus(forms: ProtocolForm[], issues: Issue[]): string | null {
-  return rangeOf(forms, issues)?.text ?? null;
-}
-
 /** What the Protocols step's status line says, and where what it names is. */
 export interface ProtocolsStatus {
   blocked: boolean;
@@ -78,17 +52,16 @@ export interface ProtocolsStatus {
 }
 
 /**
- * The status line: what to fix first, then interpolated points out of
- * range, or how many values are template defaults. Keeping one train point is the
- * dataset's. `stale` are the issues of an answer the checks are asking
- * again for.
+ * The status line: what to fix first, or how many values are template
+ * defaults. Keeping one train point is the dataset's. `stale` are the issues
+ * of an answer the checks are asking again for.
  */
 export function protocolsStatus(
   forms: ProtocolForm[],
   issues: Issue[],
   stale: ReadonlySet<Issue> = new Set(),
 ): ProtocolsStatus {
-  const mine = issues.filter((i) => fieldAt(i.path).protocol !== null && !outOfRange(i, forms));
+  const mine = issues.filter((i) => fieldAt(i.path).protocol !== null);
   if (mine.length > 0) {
     const first = fieldAt(mine[0].path);
     const name = forms[first.protocol!]?.name ?? "";
@@ -97,16 +70,6 @@ export function protocolsStatus(
       text: `${count(mine.length, "value")} to fix · ${name} ${where(first.key)}`,
       at: { protocol: first.protocol!, key: first.key },
       checking: mine.some((i) => stale.has(i)),
-    };
-  }
-  const range = rangeOf(forms, issues);
-  if (range !== null) {
-    return {
-      blocked: true,
-      text: range.text,
-      // Points per gap is what brings them back in range.
-      at: { protocol: range.protocol, key: "perGap" },
-      checking: range.issues.some((i) => stale.has(i)),
     };
   }
   const all = keepOneTrain(issues);
@@ -358,33 +321,25 @@ export function tradeOffWords(
   return `Adds ${on.added} points on a cubic spline through your ${on.measured}. The spline passes through validation points too, so they shape what’s added, and fits take longer: about 1.5×\u00a0at 1\u00a0per gap${more}. Changing points per gap redraws the validation points.`;
 }
 
-/** A fix for interpolated points out of range that works: fewer per gap, the log x-axis, or neither. */
-export interface RangeFix {
-  fewer?: number;
-  log?: boolean;
+/**
+ * What the Interpolate row says under it when the spline put points past
+ * their measure's range and they were held in range (#683). It gives how
+ * many, then the first one's held value, the spline's value and its x.
+ */
+export function heldWords(held: HeldPoint[], unit: "mV" | "ms"): string | undefined {
+  if (held.length === 0) return undefined;
+  const [first] = held;
+  const at = compact(first.value);
+  const why = `since the spline gives ${fixed(first.spline, 3)} at ${fixed(first.x, 1)}\u00a0${unit}.`;
+  return held.length === 1
+    ? `1 point is held at ${at}, ${why}`
+    : `${held.length} points are held in range. The first is held at ${at}, ${why}`;
 }
 
-/**
- * Interpolated points out of their measure's range (#52): the first one's
- * value and x, the rule they break (`validate_dataset`'s sentence), then the
- * one fix that works.
- */
-export function outOfRangeWords(
-  points: { x: number; value: number; unit: "mV" | "ms" }[],
-  rule: string,
-  fix: RangeFix,
-  name: string,
-): string {
-  const [first] = points;
-  const n = points.length;
-  const said = rule.charAt(0).toLowerCase() + rule.slice(1).replace(/\.$/, "");
-  const then =
-    fix.fewer !== undefined
-      ? `Choose ${fix.fewer}\u00a0per gap, where every point is in range, or turn interpolation off.`
-      : fix.log
-        ? "Try the log x-axis, or turn interpolation off."
-        : `Turn interpolation off for ${name}.`;
-  return `${n === 1 ? "1 interpolated point is" : `${n} interpolated points are`} out of range: the spline gives ${fixed(first.value, 3)} at ${fixed(first.x, 1)}\u00a0${first.unit}, and ${said}. ${then}`;
+/** A value to 3 decimals without the zeros that end it: 1, 0.01, 10.49. */
+function compact(x: number): string {
+  const t = fixed(x, 3);
+  return t.includes(".") ? t.replace(/0+$/, "").replace(/\.$/, "") : t;
 }
 
 /** What the Validation row says under it (#53, #166), by how many points the protocol holds out. */

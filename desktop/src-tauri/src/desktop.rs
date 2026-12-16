@@ -15,19 +15,19 @@ use crate::platforms::store::{expand_home, tilde};
 use crate::run_logs;
 use crate::wire::types::{
     AddPlatformParams, AddSshKeyParams, CanonicalParameters, CanonicalParametersParams,
-    ChooseParams, Chosen, ConnectionState, DatasetContent, DatasetFile, EdgeRates, EdgeRatesParams,
+    ChooseParams, Chosen, ConnectionState, DatasetFile, EdgeRates, EdgeRatesParams,
     EditPlatformParams, EvaluationTime, ExportFileParams, ExportFolderParams, ExportFormat,
     ForgetHostKeyParams, GuardQuitParams, HomeFolder, InternalData, InvalidData, Issue,
     LaunchPlatformParams, LogsFolder, MarkRunsParams, MatchTopologyParams, NotificationParams,
     PlatformRef, Preferences, ProposeSplitParams, Protocol, ReadDatasetFileParams,
     ReadWorkbookParams, RecentlyOpened, RecentlyOpenedParams, RecordOpenedParams,
-    RegenerateDatasetParams, ReportFailure, ReportPage, ReportPreview, ResetParams,
-    RevealLogParams, RevealParams, RunMarks, RunMarksParams, SaveReportParams, SavedPlatform,
-    SavedPlatforms, SavedReport, Severity, SimulateStartParams, SshConfigHost, SshConfigHostParams,
-    SshConfigHosts, SshKeys, StartSimulation, Theme, TimeEvaluationsParams, TimeFormat,
-    TopologyMatch, TrustHostKeyParams, UseSshKeyParams, WireError, Workbook,
+    RegenerateDatasetParams, RegeneratedDataset, ReportFailure, ReportPage, ReportPreview,
+    ResetParams, RevealLogParams, RevealParams, RunMarks, RunMarksParams, SaveReportParams,
+    SavedPlatform, SavedPlatforms, SavedReport, Severity, SimulateStartParams, SshConfigHost,
+    SshConfigHostParams, SshConfigHosts, SshKeys, StartSimulation, Theme, TimeEvaluationsParams,
+    TimeFormat, TopologyMatch, TrustHostKeyParams, UseSshKeyParams, WireError, Workbook,
     WriteDatasetFileParams, WriteExportFileParams, WriteFiguresParams, WriteFitParams,
-    WriteParametersParams, WrittenFile, WrittenFit,
+    WriteModelParams, WriteParametersParams, WrittenFile, WrittenFit,
 };
 
 // A preference save includes applying its theme. Reset holds the same lock
@@ -43,7 +43,7 @@ pub async fn time_format() -> TimeFormat {
 /// The Dataset wizard's edit, on this computer's own engine (ADR-0013).
 pub async fn regenerate_dataset(
     params: RegenerateDatasetParams,
-) -> Result<DatasetContent, WireError> {
+) -> Result<RegeneratedDataset, WireError> {
     crate::active::host_engine()
         .call("regenerate_dataset", &params)
         .await
@@ -738,6 +738,10 @@ fn filter_of(format: ExportFormat) -> (&'static str, &'static str) {
         ExportFormat::Zip => (DATASET_FILTER, dataset_file::EXTENSION),
         ExportFormat::Json => ("JSON", "json"),
         ExportFormat::Csv => ("CSV", "csv"),
+        ExportFormat::Cellml => ("CellML", "cellml"),
+        ExportFormat::M => ("MATLAB", "m"),
+        ExportFormat::Hpp => ("C++ header", "hpp"),
+        ExportFormat::Py => ("Python", "py"),
     }
 }
 
@@ -787,6 +791,18 @@ pub async fn write_fit(params: WriteFitParams) -> Result<WrittenFit, WireError> 
     };
     crate::active::host_engine()
         .call("write_fit", &params)
+        .await
+}
+
+/// Export model's write (#666), on this computer's own engine, to where the
+/// save dialog answered: the fitted model in the format its name ends with.
+pub async fn write_model(params: WriteModelParams) -> Result<WrittenFile, WireError> {
+    let params = WriteModelParams {
+        path: chosen_path(&params.path)?,
+        ..params
+    };
+    crate::active::host_engine()
+        .call("write_model", &params)
         .await
 }
 

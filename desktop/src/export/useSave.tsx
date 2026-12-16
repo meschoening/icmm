@@ -2,13 +2,13 @@
  * One export where the user chooses (#344, #336 decision 7): the save
  * dialog, then this computer's engine writes the file, while the button that
  * asked says what it's doing. A note says where it went, with Show in
- * Finder, until the page is left or another export replaces it; a write that
- * fails says why in the red box, with Export again. A start's parameters, fit
+ * Finder, until the page is left, moves to another start, or another export
+ * replaces it; a write that fails says why in the red box, with Export again. A start's parameters, fit
  * and figures, the leaderboard's CSV and a run's config each come through
  * here, as Dataset detail's Export and Compare's figures do on their own.
  */
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { webviewInfo } from "../ipc";
 import { useSystemDialog } from "../ui/gray";
 import { useWorking, type Working } from "../ui/working";
@@ -37,11 +37,18 @@ export interface Saving {
   outcome: ReactNode;
 }
 
-export function useSave(): Saving {
+/** `shown` names what the page shows; moving to another clears the note and red box (#675). */
+export function useSave(shown?: string): Saving {
   const dialog = useSystemDialog();
   const working = useWorking();
-  const [outcome, setOutcome] = useState<Outcome>();
-  const last = useRef<Save<WrittenFile>>(undefined);
+  // The note or the red box, and the export Export again repeats, for what the page shows.
+  const [done, setDone] = useState<{
+    shown: string | undefined;
+    outcome?: Outcome;
+    last?: Save<WrittenFile>;
+  }>({ shown });
+  if (done.shown !== shown) setDone({ shown });
+  const { outcome, last } = done;
   const os = useQuery({ queryKey: ["webview_info"], queryFn: webviewInfo, staleTime: Infinity })
     .data?.os;
 
@@ -52,12 +59,17 @@ export function useSave(): Saving {
     if (path === null) return;
     const writing = s.write(path);
     if (writing === undefined) return;
-    // Export again repeats this one, not one canceled since.
-    last.current = s as unknown as Save<WrittenFile>;
-    setOutcome(undefined);
+    // Export again repeats this one, not one canceled since; nothing on a page moved on from.
+    const end = (outcome?: Outcome) =>
+      setDone((now) =>
+        now.shown === shown
+          ? { shown, outcome, last: s as unknown as Save<WrittenFile> }
+          : now,
+      );
+    end();
     try {
       const written = await working.run(() => writing);
-      setOutcome(
+      end(
         written.problem === null
           ? { kind: "written", path, said: s.said(path, written) }
           : {
@@ -69,7 +81,7 @@ export function useSave(): Saving {
             },
       );
     } catch (error) {
-      setOutcome({ kind: "error", path, what: s.what, error: error as Partial<WireError> });
+      end({ kind: "error", path, what: s.what, error: error as Partial<WireError> });
     }
   };
 
@@ -84,7 +96,7 @@ export function useSave(): Saving {
         <ExportFailed
           outcome={outcome}
           gray={dialog.gray}
-          again={() => last.current !== undefined && void save(last.current)}
+          again={() => last !== undefined && void save(last)}
         />
       ),
   };

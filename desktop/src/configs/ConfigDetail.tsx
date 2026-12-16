@@ -1,8 +1,7 @@
 /**
  * A config's detail on Configs (LaptopConfigs), beside the list: its name
- * with Edit, Submit run and ···, then every setting in Data, Topology and
- * Optimization, and the runs submitted from it. No summary line sits under
- * the name: the selected row says it, and the rows below say each (#621).
+ * with Edit, Submit run and ···, the work per run, then fit settings and
+ * the five most recent runs side by side.
  *
  * Submit run says why it can't under the buttons: the config's dataset was
  * deleted, or its current revision can't be read (#180). ··· holds
@@ -15,6 +14,8 @@
  * A config this ICMM can't read says why, and can only be deleted.
  */
 import { Link, useNavigate } from "@tanstack/react-router";
+import { evaluationsPerStart } from "../submit/estimate";
+import { workOf } from "../submit/plan";
 import { ConfigRuns } from "./ConfigRuns";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNow } from "../connection/useNow";
@@ -42,7 +43,8 @@ import { MoreMenu } from "./MoreMenu";
 import { useConfig, useTopologyCounts } from "./queries";
 import { newerWords } from "../newer";
 import { UnreadableBox } from "./UnreadableBox";
-import { bound, idWords, submitBlocker, whole } from "./words";
+import { bound, idWords, submitBlocker, voltageWords, whole } from "./words";
+import { VoltageLine } from "./VoltageLine";
 import { useDelete } from "./useDelete";
 import { useConfigWrite } from "./write";
 
@@ -106,11 +108,7 @@ export function ConfigDetail({
   const called = name ?? "this config";
   if (failure !== undefined) {
     return (
-      <Frame
-        id={id}
-        name={name}
-        blocked={`ICMM couldn’t read ${called}`}
-      >
+      <Frame id={id} name={name} blocked={`ICMM couldn’t read ${called}`}>
         <FailureBox
           error={failure}
           task="config"
@@ -122,11 +120,7 @@ export function ConfigDetail({
     );
   }
   return (
-    <Frame
-      id={id}
-      name={name}
-      blocked={`Waiting for ${called} to load`}
-    >
+    <Frame id={id} name={name} blocked={`Waiting for ${called} to load`}>
       <Reading>
         {/* One flex item, so the name sits in the sentence. */}
         <span>
@@ -336,7 +330,7 @@ function Shown({
   );
 }
 
-/** Data, Topology and Optimization, then the runs from this config (LaptopConfigs). */
+/** A run's workload first. Keep the variable-length ID list after all settings. */
 function Settings({
   saved,
   datasets,
@@ -347,98 +341,146 @@ function Settings({
   const { config, dataset } = saved;
   const { search, bounds, topology } = config;
   const protocols = datasets?.find((d) => d.id === dataset.id)?.protocols.length;
+  const voltage = voltageWords(bounds.sigmoid_min_mV, bounds.sigmoid_max_mV);
   return (
-    <div className="cf-sections">
-      <section aria-labelledby="cfg-data" className="cf-section">
-        <h3 id="cfg-data" className="label">
-          Data
-        </h3>
-        <dl>
-          <Kv k="Dataset">
-            {dataset.deleted ? (
-              <>
-                <span className="mono cf-v">{dataset.name ?? dataset.id}</span>
-                <span className="del-word">deleted</span>
-              </>
-            ) : (
-              <>
-                <Link to="/datasets/$id" params={{ id: dataset.id }} className="link mono cf-v">
-                  {dataset.name ?? dataset.id}
-                </Link>
-                {protocols !== undefined && (
-                  <span className="cf-aside"> · {count(protocols, "protocol")}</span>
-                )}
-              </>
+    <>
+      <Workload saved={saved} />
+      <div className="cf-sections">
+        <section aria-labelledby="cfg-fit" className="cf-section">
+          <h3 id="cfg-fit" className="label">
+            Fit settings
+          </h3>
+          <dl className="cf-settings">
+            <dt>Dataset</dt>
+            <dd>
+              {dataset.deleted ? (
+                <>
+                  <span className="mono">{dataset.name ?? dataset.id}</span>{" "}
+                  <span className="del-word">deleted</span>
+                </>
+              ) : (
+                <>
+                  <Link to="/datasets/$id" params={{ id: dataset.id }} className="link mono">
+                    {dataset.name ?? dataset.id}
+                  </Link>
+                  {protocols !== undefined && (
+                    <span className="hint"> · {count(protocols, "protocol")}</span>
+                  )}
+                </>
+              )}
+            </dd>
+            <dt>Start points</dt>
+            <dd>{search.sobol_start_points ? "Sobol" : "Random"}</dd>
+            <dt>Parameter bounds</dt>
+            <dd>
+              <span className="mono">{bound(bounds.rate_min)}</span> to{" "}
+              <span className="mono">{bound(bounds.rate_max)}</span>
+              {"\u00a0"}ln{"\u00a0"}units
+            </dd>
+            <dt>Voltage bounds</dt>
+            <dd>
+              <span className="mono">{bound(bounds.sigmoid_min_mV)}</span> to{" "}
+              <span className="mono">{bound(bounds.sigmoid_max_mV)}</span>
+              {"\u00a0"}mV
+            </dd>
+            {voltage !== null && (
+              <dd className="hint cf-voltage">
+                <VoltageLine {...voltage} />
+              </dd>
             )}
-          </Kv>
-        </dl>
-      </section>
-      <section aria-labelledby="cfg-topology" className="cf-section">
-        <h3 id="cfg-topology" className="label">
-          Topology
-        </h3>
-        <dl>
-          <Kv k="States">
-            <span className="mono cf-v">{topology.num_states ?? "—"}</span>
-          </Kv>
-          <Kv k="Which">
-            <Which saved={saved} />
-          </Kv>
-        </dl>
-        <p className="hint cf-note">
-          Max cycle length and max degree are fixed at 4 by the engine.
-        </p>
-      </section>
-      <section aria-labelledby="cfg-optimization" className="cf-section">
-        <h3 id="cfg-optimization" className="label">
-          Optimization
-        </h3>
-        <dl>
-          <Kv k="Starts per topology">
-            <span className="mono cf-v">{whole(search.starts_per_topology)}</span>
-          </Kv>
-          <Kv k="Population size">
-            <span className="mono cf-v">{whole(search.population)}</span>
-          </Kv>
-          <Kv k="Evaluations">
-            <span className="mono cf-v">{whole(search.evaluation_budget)}</span>{" "}
-            <span className="cf-aside">per start</span>
-          </Kv>
-          <Kv k="Log every">
-            <span className="mono cf-v">{whole(search.log_every_generations)}</span>{" "}
-            {search.log_every_generations === 1 ? "generation" : "generations"}
-          </Kv>
-          <Kv k="Search seed">
-            {search.search_seed === null ? (
-              <span className="cf-quiet">drawn at submit</span>
-            ) : (
-              <span className="mono cf-v">{search.search_seed}</span>
+          </dl>
+          <dl className="cf-settings">
+            <dt>Population size</dt>
+            <dd className="mono">{whole(search.population)}</dd>
+            <dt>Search seed</dt>
+            <dd>
+              {search.search_seed === null ? (
+                "Drawn at submit"
+              ) : (
+                <span className="mono">{search.search_seed}</span>
+              )}
+            </dd>
+            <dt>Log every</dt>
+            <dd>
+              <span className="mono">{whole(search.log_every_generations)}</span>
+              {"\u00a0"}
+              {search.log_every_generations === 1 ? "generation" : "generations"}
+            </dd>
+          </dl>
+          <div className="cf-selection">
+            {topology.which.kind === "ids" && (
+              <p>
+                <Which saved={saved} />
+              </p>
             )}
-          </Kv>
-          <Kv k="Start points">{search.sobol_start_points ? "Sobol" : "at random"}</Kv>
-          <Kv k="Parameter bounds">
-            <span className="mono cf-v">{bound(bounds.rate_min)}</span> to{" "}
-            <span className="mono cf-v">{bound(bounds.rate_max)}</span>
-          </Kv>
-          <Kv k="Voltage dependence bounds">
-            <span className="mono cf-v">{bound(bounds.sigmoid_min_mV)}</span> to{" "}
-            <span className="mono cf-v">{bound(bounds.sigmoid_max_mV)}</span>
-            {"\u00a0"}mV
-          </Kv>
-        </dl>
-      </section>
-      <div className="cf-side">
+            <p className="hint">Max cycle length and max degree are both fixed at 4.</p>
+          </div>
+        </section>
         <ConfigRuns id={saved.id} name={config.name} />
       </div>
-    </div>
+    </>
   );
 }
 
-function Kv({ k, children }: { k: string; children: ReactNode }) {
+function Workload({ saved }: { saved: SavedConfig }) {
+  const { search, topology } = saved.config;
+  const counts = useTopologyCounts(saved.config).data;
+  const work = workOf({ saved, search, counts });
+  const pool = counts?.counts?.topologies;
+  // The final generation runs to completion. Only the per-start count is a wire integer.
+  const each =
+    counts?.work.evaluations_per_start ??
+    evaluationsPerStart(search.evaluation_budget, search.population);
   return (
-    <div className="cf-kv">
-      <dt>{k}</dt>
-      <dd>{children}</dd>
+    <section aria-label="Work per run">
+      <dl className="cf-equation">
+        <Quantity label="States per topology" value={topology.num_states} />
+        <Quantity label="Topologies" value={work?.topologies} />
+        <Quantity label="Starts per topology" value={search.starts_per_topology} />
+        <Quantity label="Evaluation budget per start" value={search.evaluation_budget} />
+      </dl>
+      <div className="cf-totals">
+        <span>
+          {topology.which.kind === "sample" ? (
+            <>
+              Random sample
+              {pool !== undefined && (
+                <>
+                  {" "}
+                  from <span className="mono">{whole(pool)}</span>
+                </>
+              )}
+            </>
+          ) : topology.which.kind === "all" ? (
+            "All topologies"
+          ) : (
+            "Specific IDs"
+          )}
+        </span>
+        {work && (
+          <span>
+            <strong className="mono">{whole(work.starts)}</strong>{" "}
+            {work.starts === 1 ? "start" : "starts"} <span className="cf-separator">·</span>{" "}
+            <strong className="mono">{(BigInt(work.starts) * BigInt(each)).toLocaleString("en-US")}</strong>{" "}
+            evaluations per run
+          </span>
+        )}
+      </div>
+      {each !== search.evaluation_budget && (
+        <p className="hint cf-round">
+          Each start finishes its last generation, rounding the budget up to{" "}
+          <span className="mono">{whole(each)}</span> evaluations.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Quantity({ label, value }: { label: string; value: number | null | undefined }) {
+  return (
+    <div>
+      <dt className="th">{label}</dt>
+      <dd className="mono">{value == null ? "—" : whole(value)}</dd>
     </div>
   );
 }

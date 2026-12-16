@@ -1,6 +1,7 @@
 /**
  * Settings' General section (LaptopSettings): Theme, Notifications, Mark
- * still-improving starts (#234) and the logs folder, each applying at once.
+ * still-improving starts (#234), the Search shortcut (#687) and the logs
+ * folder, each applying at once.
  * The logs row shows where the folder is, as text to copy (#118's U22), and
  * Report a problem… for a problem no failure shows (#126).
  *
@@ -16,6 +17,7 @@ import { commands } from "../wire/api.gen";
 import type { Preferences, Theme } from "../wire/types.gen";
 import { failureOf } from "./commands";
 import { usePreferences, useSetPreferences } from "./preferences";
+import { SearchShortcutRow } from "./SearchShortcutRow";
 
 const THEMES: [Theme, string][] = [
   ["light", "Light"],
@@ -148,6 +150,10 @@ export function General() {
             <span className="trk" aria-hidden="true" />
           </label>
         </div>
+        <SearchShortcutRow
+          preferences={preferences}
+          save={(search_shortcut) => change({ search_shortcut })}
+        />
         <div className="general-row hold">
           <div className="general-text">
             <span className="general-title">Diagnostic logs</span>

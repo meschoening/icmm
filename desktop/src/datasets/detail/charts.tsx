@@ -4,7 +4,8 @@
  * dark on the right and ringed on the left; the pointer picks the measured
  * point nearest it along x, and the keyboard steps through them (DS06), a
  * gray halo on the one pointed at or focused. Each chart has its summary in
- * words; colors come from tokens. While validation points change (#53),
+ * words; colors come from tokens. The pointer over the sweeps picks one
+ * too, the same pick (#721). While validation points change (#53),
  * each point of the data is a button that switches it.
  */
 import { useRef, useState } from "react";
@@ -13,6 +14,7 @@ import { decades, valueRange, wideTicks } from "../axes";
 import { HitLayer, PointButtons } from "../charts";
 import type { PointWords } from "../points";
 import { minus, short } from "../format";
+import { nearestSweep, picksSweep, sweepFrame } from "./sweeps";
 
 const pc = (v: number) => `${v.toFixed(2)}%`;
 
@@ -27,6 +29,14 @@ function Tick({ at, axis, children }: { at: number; axis: "x" | "y"; children: s
       {children}
     </span>
   );
+}
+
+/**
+ * The x axis's name, centered under the plot's ticks on one line (#733). It
+ * sits outside the plot's image, so a screen reader reads it once.
+ */
+function AxisTitle({ children }: { children: string }) {
+  return <span className="fax">{children}</span>;
 }
 
 /**
@@ -46,11 +56,14 @@ export function PointsChart({
   onSwitch,
   words,
   pickName = (p) => `${minus(String(p.x))}`,
+  xTitle,
 }: {
   protocol: Protocol;
   logx: boolean;
   /** The chart in words, for a screen reader. */
   label: string;
+  /** What x sweeps, drawn under the ticks: "Membrane voltage (mV)". */
+  xTitle: string;
   /** The ringed point, as an index into the measured points. */
   hi: number;
   onPick: (measured: number) => void;
@@ -144,6 +157,7 @@ export function PointsChart({
           </Tick>
         ))}
       </div>
+      <AxisTitle>{xTitle}</AxisTitle>
     </div>
   );
 }
@@ -238,31 +252,27 @@ function PointPicks({
  * Every measured sweep's voltage command on a true time axis: a light
  * family and the sweep `hi` dark. Each sweep starts and ends at the holding
  * potential; a swept duration ends its sweep early, and it holds until the
- * longest one ends.
+ * longest one ends. The pointer picks the sweep nearest it (`nearestSweep`,
+ * #721) through one hit layer over the plot; the keyboard picks from the
+ * Dataset chart's points, so this chart stays an image with no tab stop.
  */
 export function SweepsChart({
   protocol,
   sweeps,
   hi,
+  onPick,
   label,
 }: {
   protocol: Protocol;
   /** Each sweep's x: the swept voltage or duration. */
   sweeps: number[];
   hi: number;
+  /** The pointer picks a sweep, as an index into the measured points. */
+  onPick: (measured: number) => void;
   label: string;
 }) {
   const { holding_mV: holding, steps } = protocol;
-  const voltages = [
-    holding,
-    ...steps.flatMap((s) => (s.voltage_mV === "swept" ? sweeps : [s.voltage_mV])),
-  ];
-  const vmin = Math.min(-130, Math.min(...voltages) - 10);
-  const vmax = Math.max(55, Math.max(...voltages) + 10);
-  const dmax = Math.max(0, ...sweeps);
-  const total = steps.reduce((t, s) => t + (s.duration_ms === "swept" ? dmax : s.duration_ms), 0);
-  const pre = total * 0.1;
-  const tmax = total + 2 * pre || 1;
+  const { vmin, vmax, pre, tmax } = sweepFrame(protocol, sweeps);
   const ux = (t: number) => (t / tmax) * 1000;
   const uy = (v: number) => (1 - (v - vmin) / (vmax - vmin)) * 1000;
   const pt = (t: number, v: number) => `${ux(t).toFixed(1)} ${uy(v).toFixed(1)}`;
@@ -292,6 +302,21 @@ export function SweepsChart({
           <path d={family} className="family" />
           <path d={dark} className="sweep" />
         </svg>
+        {picksSweep(protocol, sweeps) && (
+          <div
+            aria-hidden="true"
+            className="vlayer"
+            onPointerMove={(e) => {
+              const box = e.currentTarget.getBoundingClientRect();
+              if (box.width <= 0 || box.height <= 0) return;
+              const i = nearestSweep(protocol, sweeps, {
+                x: (e.clientX - box.left) / box.width,
+                y: (e.clientY - box.top) / box.height,
+              });
+              if (i !== undefined) onPick(i);
+            }}
+          />
+        )}
         {xt.map((t) => (
           <Tick key={`x${t}`} axis="x" at={ux(t) / 10}>
             {short(t)}
@@ -303,6 +328,7 @@ export function SweepsChart({
           </Tick>
         ))}
       </div>
+      <AxisTitle>Time (ms)</AxisTitle>
     </div>
   );
 }

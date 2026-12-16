@@ -75,7 +75,7 @@
   color: var(--ink-3);
 }
 .runs-lists .meta {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--ink-3);
 }
@@ -89,7 +89,7 @@
 .runs-lists .cfg-gone {
   margin-left: 6px;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
   color: var(--ink-2);
 }
@@ -128,7 +128,7 @@
 }
 .igrid {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) minmax(220px, 292px) 120px 120px;
+  grid-template-columns: 96px minmax(0, 1fr) minmax(220px, 310px) 120px 120px;
   column-gap: 20px;
   align-items: center;
   padding: 0 20px;
@@ -217,7 +217,7 @@
   color: var(--cobalt);
 }
 .runs-of {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
   white-space: nowrap;
 }
@@ -227,7 +227,7 @@
   color: var(--ink-3);
 }
 .runs-eta-day {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -282,7 +282,7 @@
   color: var(--ink-3);
 }
 .runs-title-sm {
-  font-size: 13px;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 .runs-ds {
@@ -291,7 +291,7 @@
   text-overflow: ellipsis;
 }
 .runs-why {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--ink-2);
   text-wrap: pretty;
@@ -301,7 +301,7 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   text-align: right;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -333,7 +333,7 @@
   justify-content: flex-end;
   align-items: center;
   gap: 12px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .runs-more {
   align-self: flex-start;

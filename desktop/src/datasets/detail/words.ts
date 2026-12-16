@@ -29,7 +29,7 @@ export function templateWords(template: Template, steps: number | null): string 
 }
 
 /** The step a protocol sweeps, and which quantity. */
-function swept(p: Protocol): { index: number; quantity: "voltage" | "duration" } | null {
+export function swept(p: Protocol): { index: number; quantity: "voltage" | "duration" } | null {
   for (const [index, s] of p.steps.entries()) {
     if (s.voltage_mV === "swept") return { index, quantity: "voltage" };
     if (s.duration_ms === "swept") return { index, quantity: "duration" };
@@ -240,32 +240,43 @@ export function axisTitles(p: Protocol, template: Template): { y: string; x: str
   return { y, x };
 }
 
-/** The sweep the voltage command draws dark, as its caption names it: "−20 mV", "32 ms gap". */
-export function sweepWords(p: Protocol, template: Template, x: number): string {
-  const sw = swept(p);
-  if (sw?.quantity === "duration") return `${ms(x)}${template === "recovery" ? " gap" : ""}`;
-  return mV(x);
+/**
+ * A sweep as Dataset detail names it, under both charts and on its point:
+ * "−20 mV", or a swept duration's "32 ms" (#733: a recovery's says Gap
+ * length on its axis, so not "gap" here).
+ */
+export function sweepWords(p: Protocol, x: number): string {
+  return swept(p)?.quantity === "duration" ? ms(x) : mV(x);
+}
+
+/** A point read out under its chart, in parts so its punctuation can be set apart (#733). */
+export interface Readout {
+  /** "−20 mV" */
+  sweep: string;
+  /** "0.418", carrying the unit when there's no SD: "1.9 ms" */
+  value: string;
+  /** "0.059", carrying the unit: "0.4 ms"; null without an SD */
+  sd: string | null;
+  /** " · validation", " · interpolated · validation", or "" */
+  marks: string;
 }
 
 /**
  * A point as its chart reads it out under the plot (DS06): its sweep and
  * values, "−20 mV · 0.418 ± 0.059", then what it is, " · validation" or
- * " · interpolated".
+ * " · interpolated". A time's unit follows its last number.
  */
-export function readoutWords(
-  p: Protocol,
-  template: Template,
-  point: Point,
-  words: PointWords,
-): { values: string; marks: string } {
-  const sd = point.sd === null ? "" : ` ± ${fixed(point.sd, words.digits)}`;
+export function readoutWords(p: Protocol, point: Point, words: PointWords): Readout {
   const unit = words.inMs ? "\u00a0ms" : "";
+  const value = fixed(point.value, words.digits);
   const marks = [point.interpolated && "interpolated", point.validation && "validation"]
     .filter((m) => m !== false)
     .map((m) => ` · ${m}`)
     .join("");
   return {
-    values: `${sweepWords(p, template, point.x)} · ${fixed(point.value, words.digits)}${sd}${unit}`,
+    sweep: sweepWords(p, point.x),
+    value: point.sd === null ? `${value}${unit}` : value,
+    sd: point.sd === null ? null : `${fixed(point.sd, words.digits)}${unit}`,
     marks,
   };
 }

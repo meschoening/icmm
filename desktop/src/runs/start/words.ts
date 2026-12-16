@@ -342,9 +342,19 @@ export function statusParts(
 
 export interface Tile {
   label: string;
+  /** The label in parts, when it holds a number or an id: those keep the data face (#723). */
+  labelParts?: Part[];
   parts: Part[];
   /** Evaluations' bar: how much of the budget is done, and how it's drawn. */
   bar?: { done: number; look: "live" | "ended" | "red" | "still" };
+}
+
+/** A label that holds numbers or ids (`data`), each apart from its words. */
+function labeled(...parts: (string | { data: string })[]): Pick<Tile, "label" | "labelParts"> {
+  const labelParts = parts.map(
+    (p): Part => (typeof p === "string" ? { t: p } : { t: p.data, cls: "mono" }),
+  );
+  return { label: labelParts.map((p) => p.t).join(""), labelParts };
 }
 
 /** A share as the tiles say it: "+0.9 %", "−2.1 %"; one that rounds to none, "0.0 %", unsigned. */
@@ -370,20 +380,21 @@ function lastTenth(phase: Phase, c: StartContext): Tile {
   const dash: Part[] = [{ t: "—", cls: "n" }];
   if (budget === undefined) return { label: "Last tenth", parts: dash };
   const span = budget / 10;
-  const label = `Last tenth · ${evaluationsWords(span)} of ${evaluationsWords(budget)}`;
+  const all = { data: evaluationsWords(budget) };
+  const label = labeled("Last tenth · ", { data: evaluationsWords(span) }, " of ", all);
   const change = (x: number): Part[] => [
     { t: signedPercent(x), cls: "n" },
     { t: " train RMSE", cls: "tx" },
   ];
   if (phase === "finished" && endedEarly(c.start) === undefined) {
     const stored = c.start.still_improving_change;
-    return { label, parts: stored === null ? dash : change(stored) };
+    return { ...label, parts: stored === null ? dash : change(stored) };
   }
   const latest = last(c.points);
-  if (latest === undefined) return { label, parts: dash };
+  if (latest === undefined) return { ...label, parts: dash };
   if (latest.evaluations < span) {
     return {
-      label,
+      ...label,
       parts: [
         { t: "not yet", cls: "tx" },
         { t: ` · from ${evaluationsWords(span)}`, cls: "tx" },
@@ -398,11 +409,11 @@ function lastTenth(phase: Phase, c: StartContext): Tile {
   const named =
     covered <= span * 1.5
       ? label
-      : `Last ${evaluationsWords(covered)} of ${evaluationsWords(budget)}`;
+      : labeled("Last ", { data: evaluationsWords(covered) }, " of ", all);
   if (start === latest || start.train_rmse === null || latest.train_rmse === null)
-    return { label: named, parts: dash };
-  if (!(start.train_rmse > 0)) return { label: named, parts: dash };
-  return { label: named, parts: change(latest.train_rmse / start.train_rmse - 1) };
+    return { ...named, parts: dash };
+  if (!(start.train_rmse > 0)) return { ...named, parts: dash };
+  return { ...named, parts: change(latest.train_rmse / start.train_rmse - 1) };
 }
 
 /**
@@ -571,7 +582,7 @@ function finishedTiles(
   } else {
     const place = standing?.place;
     tiles.push({
-      label: `Rank in ${segment}`,
+      ...labeled("Rank in ", { data: segment }),
       parts:
         place === undefined
           ? [{ t: "—", cls: "n" }]

@@ -19,7 +19,7 @@ import { flushSync } from "react-dom";
 import { BreakingName } from "../ui/BreakingName";
 import { KeptHint } from "../ui/KeptHint";
 import type { Working } from "../ui/working";
-import type { DatasetContent, Issue, Step } from "../wire/types.gen";
+import type { Issue, Step } from "../wire/types.gen";
 import { measureDefaults } from "./builder/model";
 import { DataChart, PointsLegend, VoltageCommand } from "./charts";
 import { Checking } from "./Checking";
@@ -39,14 +39,12 @@ import type { Making } from "./making";
 import { InterpolateRow, ValidationRow } from "./PointRows";
 import { keepOneTrain, pointWords } from "./points";
 import { PointsFacts } from "./PointsFacts";
-import { outOfRangeOf, useRangeFix } from "./rangeFix";
 import { StepHeader } from "./StepHeader";
 import {
   interpolationLine,
   NORMALIZED_Y,
+  heldWords,
   normalizeHint,
-  outOfRange,
-  outOfRangeWords,
   pointCounts,
   protocolsStatus,
   templateLabel,
@@ -155,8 +153,6 @@ export interface ProtocolsStepProps {
   issues: Issue[];
   /** The issues of the checks' last answer, while the next is on its way. */
   stale: ReadonlySet<Issue>;
-  /** The dataset the forms make, while every value is a number. */
-  content: DatasetContent | null;
   points: PointControls;
   edits: Record<string, Edits>;
   setEdits: (edits: Record<string, Edits>) => void;
@@ -233,10 +229,7 @@ export function ProtocolsStep(p: ProtocolsStepProps) {
         <nav aria-label="Protocols" className="plist">
           {p.forms.map((form, i) => {
             const n = defaultsOf(form).length;
-            // Interpolated points out of range are counted by the status line, not as values.
-            const counted = p.issues.filter(
-              (issue) => fieldAt(issue.path).protocol === i && !outOfRange(issue, p.forms),
-            );
+            const counted = p.issues.filter((issue) => fieldAt(issue.path).protocol === i);
             const bad = new Set(counted.map((issue) => fieldAt(issue.path).key)).size;
             const checking = counted.some((issue) => p.stale.has(issue));
             return (
@@ -274,14 +267,12 @@ export function ProtocolsStep(p: ProtocolsStepProps) {
           <Protocol
             key={f.sheet}
             idp={id}
-            dataset={p.name}
             form={f}
             forms={p.forms}
             index={p.selected}
             issues={byField.get(p.selected) ?? new Map<string, string>()}
             stale={staleFields.get(p.selected) ?? new Set<string>()}
             all={p.issues}
-            content={p.content}
             points={p.points}
             edit={edit}
             editMany={editMany}
@@ -304,21 +295,18 @@ function makingStatus(forms: ProtocolForm[], making: Making): ProtocolsStatus | 
 
 function Protocol({
   idp,
-  dataset,
   form: f,
   forms,
   index,
   issues,
   stale,
   all,
-  content,
   points: controls,
   edit,
   editMany,
   select,
 }: {
   idp: string;
-  dataset: string;
   form: ProtocolForm;
   forms: ProtocolForm[];
   index: number;
@@ -327,7 +315,6 @@ function Protocol({
   stale: Set<string>;
   /** Every issue the checks found, at its path. */
   all: Issue[];
-  content: DatasetContent | null;
   points: PointControls;
   edit: (key: string, value: string | boolean) => void;
   editMany: (changes: Edits) => void;
@@ -338,12 +325,6 @@ function Protocol({
   const logx = f.read.made.log_x;
   const added = f.points.length - f.measured.length;
   const held = f.points.filter((pt) => pt.validation).length;
-  const range = outOfRangeOf(all, index, f.points);
-  const fix = useRangeFix(
-    dataset,
-    range === null ? null : (content?.protocols[index] ?? null),
-    f.read.logOffered,
-  );
   const failed = controls.making.failed.get(f.sheet);
   const words = pointWords(
     f.steps.some((s) => s.duration === null),
@@ -454,7 +435,6 @@ function Protocol({
     "perGap",
     "share",
     ...f.steps.flatMap((_, j) => [`v${j}`, `d${j}`]),
-    ...f.points.flatMap((pt, k) => (pt.interpolated ? [`point${k}`] : [])),
   ]);
   const rest = [...issues.entries()].filter(([key]) => !shown.has(key));
 
@@ -501,18 +481,16 @@ function Protocol({
           <DataChart
             points={f.points}
             logx={logx}
-            outOfRange={new Set(range?.points.map((pt) => pt.x))}
             onSwitch={(x) => controls.switchAt(f.sheet, x)}
             words={words}
             label={[
               `${f.name}: ${f.measured.length} measured points with SD`,
               added > 0 ? ` and ${added} interpolated` : "",
-              range !== null ? `, ${range.points.length} out of range` : "",
               held > 0 ? `, ${held} of them validation points, drawn hollow` : "",
               `, ${caption(f, logx)}. Each point switches between train and validation.`,
             ].join("")}
           />
-          <PointsLegend points={f.points} outOfRange={range?.points.length ?? 0} />
+          <PointsLegend points={f.points} />
         </figure>
         <figure className="chart-fig">
           <figcaption>
@@ -674,16 +652,7 @@ function Protocol({
           picked={f.picked}
           issue={issues.get("perGap") ?? issues.get("interp")}
           checking={issues.has("perGap") ? stale.has("perGap") : stale.has("interp")}
-          range={
-            range !== null && fix !== undefined
-              ? outOfRangeWords(
-                  range.points.map((pt) => ({ ...pt, unit: words.unit })),
-                  range.rule,
-                  fix ?? {},
-                  f.name,
-                )
-              : undefined
-          }
+          held={heldWords(f.held, words.unit)}
           onChange={(change) => editMany(interpEdits(change))}
         />
         <ValidationRow

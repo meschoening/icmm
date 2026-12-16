@@ -13,6 +13,7 @@
 import { TEMPLATES, type TemplateName, type TemplatePreset } from "../wire/templates.gen";
 import type {
   DatasetContent,
+  HeldPoint,
   Issue,
   Measure,
   Point,
@@ -156,6 +157,8 @@ export interface ProtocolForm {
   key: string;
   /** Its points as made, with their marks; its measured points until they are. */
   points: Point[];
+  /** Its interpolated points held in their measure's range as made (#683); none until made. */
+  held: HeldPoint[];
 }
 
 /** A number as the wizard shows it: shortest round trip, true minus. */
@@ -240,7 +243,8 @@ function pointsPart(
   const key = keyOf(measured, read.made, shareRead.made);
   const points = shownPoints(measured, made);
   const picked = made?.key === key ? pickedOf(made, points) : 0;
-  return { interp, read, share, shareRead, measured, key, points, picked };
+  const held = made?.key === key ? made.held : [];
+  return { interp, read, share, shareRead, measured, key, points, picked, held };
 }
 
 /** The share as typed, else where its template or the builder started it. */

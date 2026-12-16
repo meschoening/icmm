@@ -108,6 +108,7 @@
     "allow-choose-export-folder",
     "allow-write-figures",
     "allow-write-parameters",
+    "allow-write-model",
     "allow-write-fit",
     "allow-write-export-file",
     "allow-reveal-file",

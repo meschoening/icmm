@@ -1438,6 +1438,14 @@ pub enum ExportFormat {
     Json,
     #[serde(rename = "csv")]
     Csv,
+    #[serde(rename = "cellml")]
+    Cellml,
+    #[serde(rename = "m")]
+    M,
+    #[serde(rename = "hpp")]
+    Hpp,
+    #[serde(rename = "py")]
+    Py,
 }
 impl ::std::fmt::Display for ExportFormat {
     fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
@@ -1445,6 +1453,10 @@ impl ::std::fmt::Display for ExportFormat {
             Self::Zip => f.write_str("zip"),
             Self::Json => f.write_str("json"),
             Self::Csv => f.write_str("csv"),
+            Self::Cellml => f.write_str("cellml"),
+            Self::M => f.write_str("m"),
+            Self::Hpp => f.write_str("hpp"),
+            Self::Py => f.write_str("py"),
         }
     }
 }
@@ -1455,6 +1467,10 @@ impl ::std::str::FromStr for ExportFormat {
             "zip" => Ok(Self::Zip),
             "json" => Ok(Self::Json),
             "csv" => Ok(Self::Csv),
+            "cellml" => Ok(Self::Cellml),
+            "m" => Ok(Self::M),
+            "hpp" => Ok(Self::Hpp),
+            "py" => Ok(Self::Py),
             _ => Err("invalid value".into()),
         }
     }
@@ -1672,6 +1688,17 @@ pub struct GuardQuitParams {
     /**Whether the page has a form with unsaved changes, so closing the window or quitting asks
     first.*/
     pub guarded: bool,
+}
+///An interpolated point the spline put past its measure's range, held in range (ADR-0011).
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct HeldPoint {
+    ///What the spline gives at `x`.
+    pub spline: f64,
+    /**The value it's held at. A peak or a time to peak is held at the range's edge, and a decay
+    time one time resolution inside 0 and the duration.*/
+    pub value: f64,
+    pub x: f64,
 }
 ///`HelloParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -2481,6 +2508,10 @@ pub struct Preferences {
     pub mark_still_improving: bool,
     ///Whether a run that completes or fails shows a notification from the computer.
     pub notifications: bool,
+    /**The keys that open Search or jump to… from any page (#687), set in Settings' General:
+    `null` when the shortcut is off. ⌘K (Ctrl K on Windows and Linux) at first.*/
+    #[serde(deserialize_with = "::std::option::Option::deserialize")]
+    pub search_shortcut: ::std::option::Option<SearchShortcut>,
     pub theme: Theme,
 }
 ///`ProposeSplitParams`
@@ -2787,6 +2818,17 @@ pub struct RegenerateDatasetParams {
     protocol is made afresh.*/
     #[serde(deserialize_with = "::std::option::Option::deserialize")]
     pub before: ::std::option::Option<DatasetContent>,
+}
+///`RegeneratedDataset`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct RegeneratedDataset {
+    ///`after`, with each changed protocol's points made afresh.
+    pub content: DatasetContent,
+    /**Each protocol's interpolated points that this made and held in range, in `content`'s
+    order and each in x order; none for a protocol kept as it was. Never stored: a saved revision
+    has no record of them.*/
+    pub held: ::std::vec::Vec<::std::vec::Vec<HeldPoint>>,
 }
 ///`RejectedData`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
@@ -3933,6 +3975,15 @@ pub struct SearchSettings {
     pub sobol_start_points: bool,
     ///100 by default.
     pub starts_per_topology: i64,
+}
+/**A Search shortcut, the same on any OS: the main modifier (⌘ on macOS, Ctrl on Windows and
+Linux), with ⇧ or not, and one key.*/
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct SearchShortcut {
+    ///The key as its cap is labeled: `K`, `7`, `/`, `F5`.
+    pub key: ::std::string::String,
+    pub shift: bool,
 }
 ///Whether an issue stops a save.
 #[derive(
@@ -5883,6 +5934,23 @@ pub struct WriteFitParams {
     /**Where to write the fit, as `choose_export_file` answered; its traces go beside it, named
     for it with `-traces` before `.csv`. A leading `~/` is the home folder.*/
     pub path: ::std::string::String,
+}
+///`WriteModelParams`
+#[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]
+#[serde(deny_unknown_fields)]
+pub struct WriteModelParams {
+    /**The run's revision, as `read_dataset_revision` read it, for whether its data set how
+    large the open probability is; `null` where this ICMM can't read it.*/
+    #[serde(deserialize_with = "::std::option::Option::deserialize")]
+    pub dataset: ::std::option::Option<DatasetContent>,
+    ///As `read_start_fit` read it.
+    pub fit: StartFit,
+    /**Where to write the **Fitted model**, as `choose_export_file` answered. Its name's ending
+    is its format: `.cellml`, `.m` (MATLAB), `.hpp` (C++) or `.py`. A leading `~/` is the home
+    folder.*/
+    pub path: ::std::string::String,
+    pub run: ExportedRun,
+    pub start: ExportedStart,
 }
 ///`WriteParametersParams`
 #[derive(::serde::Deserialize, ::serde::Serialize, Clone, Debug)]

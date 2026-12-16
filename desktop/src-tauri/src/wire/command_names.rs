@@ -105,6 +105,7 @@ pub const COMMANDS: &[&str] = &[
     "choose_export_folder",
     "write_figures",
     "write_parameters",
+    "write_model",
     "write_fit",
     "write_export_file",
     "reveal_file",

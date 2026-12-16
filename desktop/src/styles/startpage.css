@@ -88,7 +88,9 @@
   flex-direction: column;
   gap: 2px;
 }
+/* A column head's face (`.th`), on the 18px line the tiles were drawn with (#723). */
 .sp-tile dt {
+  line-height: 18px;
   white-space: nowrap;
 }
 .sp-tile dd {
@@ -539,13 +541,14 @@
 .sp-dtab > [role="row"]:last-child > span {
   border-bottom: 0;
 }
+/* Its column heads (`.th`, #723) keep the line the table's 12 px gave them. */
 .sp-dth > span {
   padding-top: 0;
-  font-family: var(--font-mono);
+  line-height: 18px;
 }
 .sp-dpr {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .sp-dv {
@@ -554,7 +557,7 @@
   align-items: baseline;
 }
 .sp-dv .mono {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink);
 }
 .sp-dnote .sp-dx {
@@ -675,12 +678,12 @@
 /* A parameter's name beside its strip. */
 .sp-pn {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
 .sp-out {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -896,7 +899,7 @@
   text-align: right;
 }
 .sp-rrow .vnum {
-  font-size: 13px;
+  font-size: 14px;
 }
 .sp-rates .hint {
   margin: 0;
@@ -1032,9 +1035,10 @@
   min-width: 0;
   padding-top: 18px;
 }
+/* The name, the gray facts and the segmented control's labels on one baseline (#693). */
 .sp-insphead {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 16px;
   min-height: 36px;
 }

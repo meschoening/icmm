@@ -958,7 +958,8 @@ export function Optimization(p: OptimizationProps) {
                 hint={
                   <>
                     Spreads start points evenly across the bounds instead of drawing each at random.
-                    Helps with few starts. With many, random points already cover the bounds.
+                    From about 250{"\u00a0"}starts per topology, random points cover the bounds about as
+                    well.
                   </>
                 }
               />

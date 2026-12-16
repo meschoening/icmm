@@ -411,6 +411,18 @@ class Preferences(WireModel):
     drift_dismissed: list[DriftDismissal]
     """The starts whose Drift notice was dismissed on their page (#365), the latest last: each
     stays dismissed until a different engine draws it. None at first."""
+    search_shortcut: SearchShortcut | None
+    """The keys that open Search or jump to… from any page (#687), set in Settings' General:
+    `null` when the shortcut is off. ⌘K (Ctrl K on Windows and Linux) at first."""
+
+
+class SearchShortcut(WireModel):
+    """A Search shortcut, the same on any OS: the main modifier (⌘ on macOS, Ctrl on Windows and
+    Linux), with ⇧ or not, and one key."""
+
+    shift: bool
+    key: str
+    """The key as its cap is labeled: `K`, `7`, `/`, `F5`."""
 
 
 class DriftDismissal(WireModel):
@@ -652,6 +664,14 @@ class ExportFormat(StrEnum):
     """A **Dataset file**."""
     JSON = "json"
     CSV = "csv"
+    CELLML = "cellml"
+    """A **Fitted model** as CellML (#666)."""
+    MATLAB = "m"
+    """A fitted model as a MATLAB function file."""
+    CPP = "hpp"
+    """A fitted model as a C++ header."""
+    PYTHON = "py"
+    """A fitted model as a Python module."""
 
 
 class ExportFileParams(WireModel):

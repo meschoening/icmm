@@ -1,7 +1,7 @@
 /**
  * Configs (LaptopConfigs, #184): the Active platform's configs, newest
  * modified first, filtered by name or dataset, each row its name over its
- * dataset · states · topologies · starts; and beside the list, the config
+ * dataset · states · topologies × starts; and beside the list, the config
  * the row or `?id=` chose (the newest by default), with every setting
  * (`ConfigDetail`). Each row shows its newest run's status, and the facts
  * line counts the configs alone (#621).
@@ -264,7 +264,7 @@ const NB = "\u00a0";
 
 /**
  * A row: the name, its runs, then its facts, a deleted dataset marked
- * (CF11); a line breaks only after a dot.
+ * (CF11); a line breaks only after a separator.
  */
 function Item({ config: x, selected }: { config: ConfigSummary; selected: boolean }) {
   const now = useNow([]);
@@ -292,7 +292,9 @@ function Item({ config: x, selected }: { config: ConfigSummary; selected: boolea
           <>
             {x.dataset.name ?? x.dataset.id}
             {x.dataset.deleted && <span className="cf-del">{NB}deleted</span>}
-            {rowFacts(x).map((f) => `${NB}· ${f.replaceAll(" ", NB)}`)}
+            {rowFacts(x).map((f, i) =>
+              `${NB}${i === 2 ? "×" : "·"} ${f.replaceAll(" ", NB)}`,
+            )}
           </>
         )}
       </span>

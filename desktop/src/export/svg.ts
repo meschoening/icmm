@@ -7,15 +7,15 @@
  */
 import type { Label } from "../runs/start/charts";
 
-/** LaptopStyles' light tokens, as a figure is always drawn. */
+/** LaptopStyles' light tokens, as a figure is always drawn; `tokens.test.ts` keeps them equal to `tokens.css`. */
 export const LIGHT = {
   bg: "#fdfdfc",
-  ground: "#f4f4f2",
+  ground: "#f0f0ed",
   ink: "#111214",
-  ink2: "#44464c",
-  ink3: "#6a6c72",
-  line: "#ebebe8",
-  line2: "#d6d6d2",
+  ink2: "#3d3f45",
+  ink3: "#56585e",
+  line: "#cfcfcb",
+  line2: "#b2b2ae",
   cobalt: "#2448d8",
   cobalt2: "#1b37a8",
 };

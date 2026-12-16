@@ -92,8 +92,10 @@
   cursor: not-allowed;
 }
 
+/* Grows to fit its keys, on one line: Ctrl Shift P makes it 272 (#687). */
 .search {
-  width: 232px;
+  min-width: 232px;
+  white-space: nowrap;
   height: 34px;
   flex-shrink: 0;
   border: 1px solid var(--line);

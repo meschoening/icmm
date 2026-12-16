@@ -147,7 +147,7 @@ export function Reset({ platforms, guard }: ResetProps) {
               </h4>
               <ul aria-labelledby={`${id}-f`}>
                 <li>{forgetsPlatforms(platforms)}</li>
-                <li>Your theme, notification and still-improving choices</li>
+                <li>Your theme, notification, still-improving and shortcut choices</li>
                 <li>The window’s size and place</li>
                 <li>Logs from the last seven days</li>
                 {hasKey && deleteKey && (
@@ -164,7 +164,7 @@ export function Reset({ platforms, guard }: ResetProps) {
               </h4>
               <ul aria-labelledby={`${id}-k`}>
                 <li>Each platform’s Data folder: its datasets, configs, runs and engine</li>
-                <li>Runs in flight, which keep going</li>
+                <li>Ongoing runs, which carry on</li>
                 <li>
                   {hasKey ? "Your own SSH keys" : "Your SSH keys"} and known hosts in{" "}
                   <span className="mono">~/.ssh</span>

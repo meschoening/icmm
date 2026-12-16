@@ -128,7 +128,9 @@
   flex-direction: column;
   gap: 2px;
 }
+/* A column head's face (`.th`), on the 18px line the tiles were drawn with (#723). */
 .topo-tiles dt {
+  line-height: 18px;
   white-space: nowrap;
 }
 .topo-tiles dd {
@@ -155,7 +157,7 @@
   margin-top: -2px;
 }
 
-/* A section's head: its mono label, and what it shows beside it. */
+/* A section's head: its label, and what it shows beside it. */
 .topo-h {
   display: flex;
   align-items: baseline;
@@ -504,9 +506,13 @@ a.topo-sq:focus-visible {
 .topo-progress-h {
   align-items: center;
 }
-.topo-progress-h > .seg {
+/* Open start (while a start is kept), Reset view and the view's toggle, at the row's end. */
+.topo-progress-tools {
   margin-left: auto;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .topo-progress .topo-empty {
   min-height: 120px;
@@ -514,6 +520,23 @@ a.topo-sq:focus-visible {
 .topo-prog {
   position: relative;
   height: 236px;
+  border-radius: 6px;
+}
+/* It takes focus for its zoom keys; a press on it shows no ring. */
+.topo-prog:focus {
+  outline: none;
+}
+.topo-prog:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 4px;
+}
+/* The pointer is on one line alone, which a click keeps lit. */
+.topo-prog.is-over {
+  cursor: pointer;
+}
+.topo-prog.is-panning {
+  cursor: grabbing;
+  user-select: none;
 }
 .topo-prog svg {
   display: block;
@@ -557,6 +580,45 @@ a.topo-sq:focus-visible {
 .topo-prog-bestend {
   fill: var(--cobalt);
 }
+/* Zoomed, the plot is framed: its edges are no longer the first evaluation and the last. */
+.topo-prog-frame {
+  fill: none;
+  stroke: var(--line);
+  vector-effect: non-scaling-stroke;
+}
+/* A lit start's line (#657): in ink over the rest, which dim; a kept one's a little heavier. */
+.topo-prog path.topo-prog-halo {
+  stroke: var(--bg);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.topo-prog path.topo-prog-lit {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.topo-prog path.topo-prog-lit.kept {
+  stroke-width: 2.5;
+}
+.topo-prog path.topo-prog-lit.best {
+  stroke: var(--cobalt);
+  stroke-width: 3;
+}
+.topo-prog-litend {
+  fill: var(--ink);
+}
+.topo-prog.is-lit .topo-prog-done {
+  stroke-opacity: 0.09;
+}
+.topo-prog.is-lit .topo-prog-stopped {
+  stroke-opacity: 0.25;
+}
+.topo-prog.is-lit .topo-prog-live {
+  stroke-opacity: 0.3;
+}
+.topo-prog.is-lit path.topo-prog-end {
+  fill-opacity: 0.35;
+}
 .topo-tlab.topo-plab-name {
   font-family: var(--font-sans);
   font-size: 12px;
@@ -571,6 +633,23 @@ a.topo-sq:focus-visible {
 .topo-tlab.topo-plab-median {
   font-size: 12px;
   color: var(--ink-2);
+}
+.topo-tlab.topo-plab-lit {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+/* The key, and how the chart zooms, which ends where the plot does. */
+.topo-prog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+}
+.topo-prog-how {
+  margin: 0 12.336% 0 auto;
+  font-size: 12px;
+  color: var(--ink-3);
 }
 .topo-prog-key {
   padding-left: 52px;
@@ -614,6 +693,10 @@ a.topo-sq:focus-visible {
   font-family: var(--font-mono);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+/* A number column's head is right-aligned as its cells are, in a column head's own face (#723). */
+.th.topo-num {
+  font-family: var(--font-sans);
 }
 /*
  * Best starts and Failed at their content's width (#359), as Results' leaderboard (#358): one grid
@@ -683,7 +766,7 @@ a.topo-sq:focus-visible {
   background: var(--cobalt-soft);
 }
 .topo-rank {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-3);
 }
 .topo-start {
@@ -711,7 +794,7 @@ a.topo-sq:focus-visible {
   gap: 4px;
 }
 .topo-val {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 .topo-wall {
@@ -721,7 +804,7 @@ a.topo-sq:focus-visible {
   white-space: nowrap;
 }
 .topo-wall .n {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 .topo-scroll,
@@ -785,7 +868,7 @@ a.topo-sq:focus-visible {
   color: var(--ink-3);
 }
 .topo-try {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -793,19 +876,19 @@ a.topo-sq:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--red);
   white-space: nowrap;
 }
 .topo-why {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .topo-open {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
 }
 
@@ -854,7 +937,7 @@ a.topo-sq:focus-visible {
 }
 .prm-spread {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   text-align: right;
   color: var(--ink-2);
 }

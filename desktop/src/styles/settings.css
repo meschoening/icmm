@@ -584,6 +584,40 @@
   flex-shrink: 0;
 }
 
+/* The Search shortcut (#687): the keys in use, and Change…; listening, the keys give way to
+   words in cobalt; off, a dashed "Off". */
+.general-controls.ks-controls {
+  gap: 8px;
+}
+.ks-keys {
+  height: 30px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--ground);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.ks-keys.ks-rec {
+  border-color: var(--cobalt);
+  background: var(--cobalt-soft);
+  color: var(--cobalt);
+  font-family: inherit;
+}
+.ks-keys.ks-none {
+  border-style: dashed;
+  color: var(--ink-3);
+  font-family: inherit;
+}
+.general-said.ks-bad {
+  color: var(--red);
+}
+
 /* Reset: alone below a rule, outside any card; it asks in place. */
 .reset {
   display: flex;

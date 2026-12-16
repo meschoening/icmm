@@ -27,7 +27,7 @@ import { useMinute } from "../runs/queries";
 import { runNumberOf } from "../runs/words";
 import { useSelection } from "../selection/selection";
 import { dotsOf, WIDTH, type Dot } from "../runs/topology/chart";
-import { OptimizationProgress } from "../runs/topology/OptimizationProgress";
+import { OptimizationProgress, type Lit } from "../runs/topology/OptimizationProgress";
 import {
   emptyParameters,
   keyOf,
@@ -384,6 +384,10 @@ function Shown({
   asOf: number | undefined;
 }) {
   const { run, topology: t, starts, job, partition, timings, ahead, unreadable } = reads;
+  // A start's square, its dot and its line light together, so the page keeps which (#359, #657).
+  const [litStart, setLit] = useState<number | null>(null);
+  const [kept, keep] = useState<number | null>(null);
+  const lit: Lit = { start: litStart, kept, set: setLit, keep };
   const name = `#${run.id}/${segmentOf(t)}`;
   const stage = stageOf(t, run);
   const look = stageLook(stage);
@@ -522,7 +526,7 @@ function Shown({
                 live: stage === "fitting",
               }).map((tile) => (
                 <div key={tile.label}>
-                  <dt className="term">{tile.label}</dt>
+                  <dt className="th">{tile.label}</dt>
                   {tile.lines.map((line, i) => (
                     <dd key={i}>
                       {line.map((p, j) =>
@@ -553,6 +557,7 @@ function Shown({
         local={slurm ? undefined : platform}
         partition={partition}
         causes={causes}
+        lit={lit}
       />
       <OptimizationProgress
         run={run}
@@ -561,6 +566,7 @@ function Shown({
         curves={reads.curves}
         stage={stage}
         causes={causes}
+        lit={lit}
       />
       <section className="topo-low">
         <BestStarts run={run} topology={t} starts={starts} stage={stage} causes={causes} />
@@ -632,14 +638,10 @@ function Drawn({
 /** Whether this computer marks the starts still improving at their end (#234). */
 const useMarking = () => usePreferences().data?.mark_still_improving === true;
 
-/** What a start's square or dot does as the pointer or focus meets it: lights both, or neither. */
-interface Lit {
-  /** The start whose square and dot are lit, if any. */
-  start: number | null;
-  set: (start: number | null) => void;
-}
+/** Whether start `n` is lit: the pointer or focus is on its square, its dot or its line, or its line is kept lit. */
+const isLit = (lit: Lit, n: number) => lit.start === n || lit.kept === n;
 
-/** The pointer and focus handlers that light start `n`'s square and dot together (#359). */
+/** The pointer and focus handlers that light start `n`'s square, dot and line together (#359, #657). */
 const lights = (lit: Lit, n: number) => ({
   onPointerEnter: () => lit.set(n),
   onPointerLeave: () => lit.set(null),
@@ -649,7 +651,8 @@ const lights = (lit: Lit, n: number) => ({
 
 /**
  * The starts' grid beside where the finished starts ended. A finished start's
- * square and its dot light together, hovered or focused, either one (#359).
+ * square and its dot light together, hovered or focused, either one (#359),
+ * and with its line in Optimization progress (#657).
  */
 function Starts({
   run,
@@ -659,6 +662,7 @@ function Starts({
   local,
   partition,
   causes,
+  lit,
 }: {
   run: Run;
   topology: Topology;
@@ -668,9 +672,8 @@ function Starts({
   local: Platform | undefined;
   partition: string | null;
   causes: ReturnType<typeof causesOf>;
+  lit: Lit;
 }) {
-  const [start, set] = useState<number | null>(null);
-  const lit: Lit = { start, set };
   const waiting =
     stage === "held" ? heldWords(run.held) : queuedWords(run.queued?.reason ?? null, partition);
   const mark = useMarking();
@@ -736,7 +739,7 @@ function StartsGrid({
               key={q.start}
               to="/runs/$id/$topology/$start"
               params={params}
-              className={lit.start === q.start ? `${cls} is-hover` : cls}
+              className={isLit(lit, q.start) ? `${cls} is-hover` : cls}
               title={q.title}
               aria-label={q.title}
               {...lights(lit, q.start)}
@@ -911,7 +914,7 @@ function DotLink({
   said: string;
   lit: Lit;
 }) {
-  const on = lit.start === o.start;
+  const on = isLit(lit, o.start);
   const cls = ["topo-pt", o.near && "near", o.best && "best", on && "is-hover"];
   return (
     <Link
@@ -922,7 +925,8 @@ function DotLink({
       style={{ left: o.left, top: o.top, width: o.size, height: o.size }}
       {...lights(lit, o.start)}
     >
-      {on && <span className={`tooltip topo-dtip ${o.tip}`}>{said}</span>}
+      {/* Its bubble follows the pointer or focus: a kept start's doesn't stay open. */}
+      {lit.start === o.start && <span className={`tooltip topo-dtip ${o.tip}`}>{said}</span>}
     </Link>
   );
 }
@@ -1169,12 +1173,6 @@ function TopParameters({
           rows={rows}
           ranges={shown.ranges}
           label={`Parameters across ${name}’s top 10 starts by Train RMSE`}
-          openNote={
-            <>
-              <b>Open state</b> · the reference: <span className="n">0</span> and{" "}
-              <span className="n">0</span> in every start.
-            </>
-          }
           columns="minmax(0, 1fr) 48px"
           after={["Spread"]}
           part={(p, range) => {

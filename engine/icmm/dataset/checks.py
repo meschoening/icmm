@@ -9,7 +9,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal, TypeGuard
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -315,3 +316,73 @@ def _check_measure(
             message="The time resolution is too fine: the measured step would record more "
             "than 1,000,000 moments.",
         )
+
+
+@dataclass(frozen=True)
+class ValueRange:
+    """The range `_check_measure` holds a protocol's values to, where interpolation holds a value
+    the spline puts past it (ADR-0011).
+
+    An un-normalized peak is 0 to 1 and a time to peak 0 to the measured step's duration. A
+    decay time must lie strictly between 0 and the duration, so one past it is held one time
+    resolution inside. A normalized peak has no range.
+    """
+
+    measure: Literal["peak", "time_to_peak", "decay_time"]
+    duration_ms: float | None
+    """The measured step's duration. It's `None` for a peak, and when it's swept, since each
+    point's own x is then its duration."""
+    time_resolution_ms: float | None
+    """How far inside 0 and the duration a decay time is held. It's `None` for the other
+    measures."""
+
+    def hold(self, x: float, y: float) -> float:
+        """The value interpolation stores for a spline value `y` at `x`: `y` itself when the check
+        takes it, else the nearest edge of its range. A decay time is held one time resolution
+        inside (0, duration); where that has no room, such as a time resolution over half the
+        duration, it's left as the spline gave it, and the save check refuses it."""
+        if self.measure == "peak":
+            return min(max(y, 0.0), 1.0)
+        duration = x if self.duration_ms is None else self.duration_ms
+        if self.measure == "time_to_peak":
+            return min(max(y, 0.0), duration) if 0 < duration else y
+        if 0 < y < duration:
+            return y
+        step = self.time_resolution_ms or 0.0
+        low, high = step, duration - step
+        # Held strictly inside (0, duration), as the check needs, even where rounding meets it.
+        return min(max(y, low), high) if 0 < low <= high < duration else y
+
+
+def value_range(protocol: Protocol) -> ValueRange | None:
+    """The range a protocol's values are held to, or `None` when they have none: a normalized
+    peak, or a draft that sweeps or measures other than one quantity and one step, or whose
+    measured step's duration or time resolution is no number above 0. A draft's fields may break
+    their limits, so the fields its measure needs are checked before they're read."""
+    swept = swept_quantities(protocol.steps)
+    measured = measured_steps(protocol.steps)
+    if len(swept) != 1 or len(measured) != 1:
+        return None
+    step = protocol.steps[measured[0]]
+    measure = step.measure
+    if isinstance(measure, Peak):
+        return None if protocol.normalized else ValueRange("peak", None, None)
+    duration: float | None = None
+    if swept[0] != (measured[0], SweptQuantity.DURATION):
+        if not _above_zero(step.duration_ms):
+            return None
+        duration = step.duration_ms
+    if isinstance(measure, TimeToPeak):
+        return ValueRange("time_to_peak", duration, None)
+    if isinstance(measure, DecayTime) and _above_zero(protocol.time_resolution_ms):
+        return ValueRange("decay_time", duration, protocol.time_resolution_ms)
+    return None
+
+
+def _above_zero(value: object) -> TypeGuard[float]:
+    return (
+        isinstance(value, int | float)
+        and not isinstance(value, bool)
+        and math.isfinite(value)
+        and value > 0
+    )

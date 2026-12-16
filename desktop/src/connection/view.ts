@@ -392,7 +392,7 @@ function findingEngine(steps: StepTime[]): boolean {
   );
 }
 
-const MOVES = "This version of ICMM moves your runs in flight to its new engine.";
+const MOVES = "This version of ICMM moves your ongoing runs to its new engine.";
 
 /** A hand-over's line under the steps: what's happening, then from a minute of Starting ICMM on, why it's slow. */
 function handingOver(c: Connection, kind: PlatformKind, now: number): string | undefined {

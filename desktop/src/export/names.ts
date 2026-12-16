@@ -6,6 +6,16 @@ export function fileStem(name: string): string {
   return name.replace(/[/\\:*?"<>|\u0000-\u001f]/g, "-").trim() || "export";
 }
 
+/**
+ * A fitted model's file (#666): `herg_wt_214_T12_3_start_37_model`, letters,
+ * digits and `_` alone, since a MATLAB function and a Python module are named
+ * by their file and the model inside each format takes its file's name.
+ */
+export function modelStem(base: string): string {
+  const name = base.replace(/[^0-9A-Za-z]+/g, "_").replace(/^_+|_+$/g, "");
+  return `${/^[A-Za-z]/.test(name) ? name : `model_${name}`.replace(/_+$/, "")}_model`;
+}
+
 /** A day as a file's name gives it, on this computer's calendar: `2026-07-21`. */
 function isoDay(iso: string): string {
   const d = new Date(Date.parse(iso));
@@ -25,6 +35,9 @@ export function leaderboardName(
   if (group === undefined || group.current_until === null) {
     return `${fileStem(dataset)}-leaderboard.csv`;
   }
-  const [from, until] = [isoDay(group.current_from), isoDay(group.current_until)];
+  const [from, until] = [
+    isoDay(group.current_from),
+    isoDay(group.current_until),
+  ];
   return `${fileStem(dataset)}-${from === until ? from : `${from}-to-${until}`}-leaderboard.csv`;
 }

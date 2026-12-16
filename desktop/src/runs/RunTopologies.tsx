@@ -570,7 +570,9 @@ export function RankedTopologies({
             </span>
           )}
           <span className="rd-spread-h" role="columnheader">
-            <span className="th rd-spread-w">Param spread · 0–0.6</span>
+            <span className="th rd-spread-w">
+              Param spread · <span className="mono">0–0.6</span>
+            </span>
             <span className="th">Median</span>
           </span>
         </div>

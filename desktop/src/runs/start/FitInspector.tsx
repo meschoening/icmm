@@ -6,7 +6,12 @@
  * geometry is `charts.ts`', beside Compare's overlay (#342).
  */
 import { useState } from "react";
-import { axisTitles, sweepWords, sweepsOf as measuredOf } from "../../datasets/detail/words";
+import {
+  axisTitles,
+  sweepWords,
+  sweepsOf as measuredOf,
+  sweptUnit,
+} from "../../datasets/detail/words";
 import type { ModelAlong } from "../../simulation/queries";
 import type { Protocol, SimulatedPoint, Template } from "../../wire/types.gen";
 import { fitOf, INSPECTOR, INSPECTOR_R, RESPONSE, sweepsOf, VOLTAGE, type Label } from "./charts";
@@ -171,7 +176,11 @@ export function FitInspector({
   const [peak, setPeak] = useState(false);
   const sweeps = measuredOf(protocol);
   const hi = Math.floor(sweeps.length / 2);
-  const name = sweeps.length === 0 ? "" : sweepWords(protocol, template, sweeps[hi]);
+  // A recovery's highlighted sweep is its gap: "32 ms gap" (Dataset detail says "32 ms", #733).
+  const name =
+    sweeps.length === 0
+      ? ""
+      : `${sweepWords(protocol, sweeps[hi])}${template === "recovery" && sweptUnit(protocol) === "ms" ? " gap" : ""}`;
   return (
     <div className="sp-insp">
       <div className="sp-insphead">

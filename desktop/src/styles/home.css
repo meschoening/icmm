@@ -353,8 +353,10 @@
   font-size: 12px;
   color: var(--ink-3);
 }
+/* The line under a dataset is a table row's, so 14 px (#685); the Ended cards' stay 13. */
 .hm-brow .hm-meta {
   grid-column: 1 / -1;
+  font-size: 14px;
 }
 .hm-bmore,
 .hm-bnone {
@@ -441,9 +443,13 @@
   font-size: 13px;
   color: var(--ink-3);
 }
-.hm-hiname {
+/* The chart's protocol, by its name: data, so the data face a label had before #723. */
+.label.hm-hiname {
   min-width: 0;
   overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-weight: 400;
+  color: var(--ink-3);
 }
 /* Over Start's `.sp-plot` height. */
 .hm-plot .hm-chart {
@@ -590,9 +596,12 @@ a.hm-cap:hover {
   color: var(--red);
   text-wrap: pretty;
 }
+/* The label, its value and the words at the right share the value's baseline
+   (#680); align-content keeps a one-row footer centered in its min-height. */
 .hm-efoot {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  align-content: center;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;

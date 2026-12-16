@@ -83,10 +83,13 @@ export const stageLook = (stage: Stage): { word: string; glyph: string } => LOOK
 
 // ── the status line ───────────────────────────────────────────────────────────────────────────
 
-/** A piece of a line: its numbers set in mono (`n`), the scheduler's own word as it says it (`raw`). */
+/**
+ * A piece of a line: its numbers set in mono (`n`), the scheduler's own word as it says it (`raw`),
+ * a number or an id in a label (`mono`, #723).
+ */
 export interface Part {
   t: string;
-  cls?: "n" | "raw" | "n vbest" | "tx";
+  cls?: "n" | "raw" | "n vbest" | "tx" | "mono";
   /** A number that can still change while the topology fits: underlined, with a hover (#373). */
   live?: true;
 }
@@ -684,19 +687,23 @@ const mono = (chars: number, px: number) => (chars * px * 6) / 10;
 /**
  * Best starts' first three tracks, which Failed shares so its Start and Train
  * sit under Best starts' (#359): each its widest entry, head or cell, plus
- * 8 px, as Results' leaderboard sizes its columns (#358). Train widens by the
- * still-improving ↓ and its gap where a row is `marked`. The rest of each
- * table's tracks the browser sizes to their content.
+ * 8 px, as Results' leaderboard sizes its columns (#358). A head still counts
+ * at 13 px IBM Plex Mono's width, though it's set in Instrument Sans since
+ * #723: these three are narrower in it, and the tracks stay where the board
+ * draws them. Train widens by the still-improving ↓ and its gap where a row
+ * is `marked`. The rest of each table's tracks the browser sizes to their
+ * content.
  */
 export function tracksOf(best: BestRow[], failed: FailedRow[], marked: boolean): Tracks {
   const widest = (head: string, cells: string[], px: number, extra = 0) =>
     Math.ceil(Math.max(mono(head.length, 13), ...cells.map((c) => mono(c.length, px) + extra))) + 8;
   const starts = [...best, ...failed].map((r) => String(r.start));
   return {
+    // A row's numbers are 14 px, its heads 13 (#685).
     rank: widest(
       "Rank",
       best.map((r) => String(r.rank)),
-      13,
+      14,
     ),
     start: widest("Start", starts, 14),
     train: widest(

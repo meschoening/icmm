@@ -5,7 +5,7 @@
 # OpenMP. The golden-cost tests run from pytest against the built library.
 cmake_minimum_required(VERSION 3.21)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 13.3 CACHE STRING "Minimum macOS version")
-project(icmm VERSION 1.0.0 LANGUAGES CXX)
+project(icmm VERSION 1.0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -65,4 +65,18 @@ target_include_directories(icmm_expm_check PRIVATE src include ${CMAKE_CURRENT_B
 target_link_libraries(icmm_expm_check PRIVATE eigen)
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   target_compile_options(icmm_expm_check PRIVATE -ffp-contract=off)
+endif()
+
+# A model file Export wrote (#666, ADR-0024), pinned in tests/fixtures/model_file,
+# compiled as a cell model would and held against the core's own model.
+set(ICMM_MODEL_FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/fixtures/model_file")
+if(EXISTS "${ICMM_MODEL_FILES}")
+  add_executable(icmm_model_file_test tests/model_file_test.cc src/model.cc)
+  target_include_directories(icmm_model_file_test
+    PRIVATE src include ${CMAKE_CURRENT_BINARY_DIR} ${ICMM_MODEL_FILES})
+  target_link_libraries(icmm_model_file_test PRIVATE eigen)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    target_compile_options(icmm_model_file_test PRIVATE -ffp-contract=off)
+  endif()
+  add_test(NAME model_file COMMAND icmm_model_file_test)
 endif()

@@ -17,6 +17,8 @@ export type Outcome =
 
 export interface Export {
   working: Working;
+  /** From the press until its save dialog opens. */
+  opening: boolean;
   /** The header's Export button. */
   button: ReactNode;
   /** Presses it: ⌘K's Export <dataset>… (#412). */

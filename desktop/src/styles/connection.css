@@ -164,22 +164,30 @@
   color: var(--ink-3);
 }
 
-/* The steps */
+/* The steps, across the strip (#665): each step's glyph and name sit on the
+   rail, the lines between them share the spare room equally, and the last
+   step sits at the right edge, its name and figure ending at the padding. */
 .hsteps {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  display: flex;
+  align-items: flex-start;
   flex-grow: 1;
   min-width: 0;
 }
 .hstep {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
   padding-right: 12px;
+}
+.hstep:last-child {
+  flex: 0 0 auto;
+  align-items: flex-end;
+  padding-right: 0;
 }
 .hstep-top {
   display: flex;
@@ -203,8 +211,22 @@
   font-size: 12px;
   color: var(--ink-3);
   padding-left: 15px;
-  /* It wraps under its label rather than cut (#449's SF06). */
+  /* It wraps under its label rather than cut (#449's SF06), and never widens
+     its step: the lines stay equal, and still while the figures tick. */
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
   overflow-wrap: anywhere;
+}
+/* The last step's figure runs left past its name, under the line, rather than
+   wrap; the step before it is done or not reached by then, its figure short. */
+.hstep:last-child .hstep-d {
+  width: max-content;
+  min-width: 0;
+  max-width: 200px;
+  margin-left: -200px;
+  padding-left: 0;
+  text-align: right;
 }
 .meter {
   display: block;

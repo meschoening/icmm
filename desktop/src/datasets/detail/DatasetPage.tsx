@@ -35,7 +35,7 @@ import { useAsked } from "../../shell/asked";
 import { useBlocker } from "../../ui/blocker";
 import { BesideButton, WorkingButton } from "../../ui/WorkingButton";
 import { commands } from "../../wire/api.gen";
-import { useWorking, type Working } from "../../ui/working";
+import { useWorking } from "../../ui/working";
 import type { Export } from "./exportFile";
 import { useExport } from "./useExport";
 import { clock } from "../../ui/clock";
@@ -61,7 +61,8 @@ import { ChangeBar } from "./ChangeValidation";
 import { PointsChart, SweepsChart } from "./charts";
 import { changesIn, reloadedWanted, switched, wantedOf, withWanted, type Wanted } from "./marks";
 import { useLeaveGuard } from "../leaveGuard";
-import { ChangeSection } from "./ChangeSection";
+import { DeleteSection } from "./DeleteSection";
+import { MAX_PROTOCOLS, NewProtocol } from "./NewProtocol";
 import { ConfigsFact, ConfigsFrom } from "./ConfigsFrom";
 import { DatasetRuns, RunsFact } from "./DatasetRuns";
 import { useDatasetRuns } from "../../runs/queries";
@@ -117,6 +118,7 @@ export function DatasetPage() {
       <Frame
         name={name}
         blocker="Opens once you’re connected"
+        addBlocker="Opens once you’re connected"
         duplicate={<BlockedDuplicate blocker="Duplicates once you’re connected" />}
         exportBlocker="Exports once you’re connected"
       >
@@ -146,6 +148,7 @@ export function DatasetPage() {
       <Frame
         name={name}
         blocker={`ICMM couldn’t read ${called}`}
+        addBlocker={`ICMM couldn’t read ${called}`}
         exportBlocker={`ICMM couldn’t read ${called}`}
         duplicate={<BlockedDuplicate blocker={`ICMM couldn’t read ${called}`} />}
       >
@@ -164,6 +167,7 @@ export function DatasetPage() {
     <Frame
       name={name}
       blocker={`Waiting for ${called} to load`}
+      addBlocker={`Waiting for ${called} to load`}
       exportBlocker={`Waiting for ${called} to load`}
       duplicate={<BlockedDuplicate blocker={`Waiting for ${called} to load`} />}
     >
@@ -179,14 +183,15 @@ export function DatasetPage() {
 }
 
 /**
- * The page's head: the breadcrumb, the name with Rename, Export, Duplicate and New
- * config from this dataset, and the facts under the whole row; then the
- * page. Renaming, the name is a field in the heading's place.
+ * The page's head: the breadcrumb, the name with Rename, New protocol…, Export,
+ * Duplicate and New config from this dataset, and the facts under the whole
+ * row; then the page. Renaming, the name is a field in the heading's place.
  */
 function Frame({
   name,
   deleted = false,
   blocker,
+  addBlocker,
   naming,
   rename,
   duplicate,
@@ -202,6 +207,8 @@ function Frame({
   landed?: boolean;
   /** Why New config from this dataset can't open, if it can't. */
   blocker?: string;
+  /** Why New protocol… can't open, if it can't. */
+  addBlocker: string | undefined;
   /** The name's field, in the heading's place, while it's renamed. */
   naming?: React.ReactNode;
   /** Rename, beside the name. */
@@ -216,6 +223,10 @@ function Frame({
 }) {
   const b = useBlocker(blocker);
   const { id } = useParams({ from: "/datasets/$id" });
+  // Back from the builder New protocol… opened, the page lands on it, in every state the head is.
+  const addLanding =
+    useRouterState({ select: (s) => s.location.state.land }) === "new-protocol" &&
+    naming === undefined;
   return (
     <div className="page ds-page">
       <section className="ds-head">
@@ -229,7 +240,7 @@ function Frame({
           <div className="ds-title">
             {naming ?? (
               <div className="ds-name-row">
-                <PageHeading landing={!landed}>
+                <PageHeading landing={!landed && !addLanding}>
                   <span className="title-id">{name ?? "Dataset"}</span>
                   {deleted && <span className="del-word">deleted</span>}
                 </PageHeading>
@@ -238,6 +249,12 @@ function Frame({
             )}
           </div>
           <div className="ds-actions">
+            <NewProtocol
+              id={id}
+              blocker={addBlocker}
+              landing={addLanding}
+              beside={besideProps(exporter)}
+            />
             {exporter !== undefined ? (
               exporter.button
             ) : exportBlocker !== undefined ? (
@@ -249,7 +266,7 @@ function Frame({
               search={{ dataset: id }}
               className="btn btn-primary"
               {...b.props}
-              {...besideProps(exporter?.working)}
+              {...besideProps(exporter)}
             >
               New config from this dataset
             </Link>
@@ -287,16 +304,17 @@ function BlockedExport({ blocker }: { blocker: string }) {
 }
 
 /**
- * An action beside Export while it works: from the press it does nothing, and
- * while the working state shows it's grayed, as a `BesideButton` is.
+ * An action beside Export while it works: from the press (its save dialog
+ * opening, then its work) it does nothing, and while the working state shows
+ * it's grayed, as a `BesideButton` is.
  */
-function besideProps(working: Working | undefined): {
+function besideProps(exporter: Export | undefined): {
   "aria-disabled"?: true;
   onClickCapture?: (e: React.MouseEvent) => void;
 } {
-  if (working === undefined || !working.pending) return {};
+  if (exporter === undefined || !(exporter.opening || exporter.working.pending)) return {};
   return {
-    ...(working.shown ? { "aria-disabled": true } : {}),
+    ...(exporter.working.shown ? { "aria-disabled": true } : {}),
     onClickCapture: (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -378,6 +396,7 @@ function Unreadable({
     <Frame
       name={name}
       blocker={unreadableBlocker(name, error)}
+      addBlocker={unreadableChange(name, error, "add to it")}
       exportBlocker={unreadableExport(name, error)}
       duplicate={<BlockedDuplicate blocker={unreadableChange(name, error, "copy it")} />}
       facts={
@@ -398,15 +417,15 @@ function Unreadable({
           <p className="term fail-raw">unreadable · {error.data.details}</p>
         </div>
       </div>
-      {configs !== undefined && <ConfigsFrom name={name ?? "this dataset"} configs={configs} />}
+      {configs !== undefined && (
+        <ConfigsFrom name={name ?? "this dataset"} named={name !== undefined} configs={configs} />
+      )}
       <DatasetRuns id={id} name={name} />
-      <ChangeSection
+      <DeleteSection
         id={id}
         name={name ?? "this dataset"}
         platform={platform.name}
-        protocols={listed?.protocols.length ?? 0}
         configs={configs?.map((x) => x.name)}
-        addBlocked={unreadableChange(name, error, "add to it")}
         onLeave={() => {}}
       />
     </Frame>
@@ -715,6 +734,10 @@ function Shown({
   );
   const keepOne = keepOneTrain(checked.issues ?? []);
   const gone = deleted ? `Another computer deleted ${name}.` : undefined;
+  const full =
+    content.protocols.length >= MAX_PROTOCOLS
+      ? `${name} has ${MAX_PROTOCOLS} protocols, the most a dataset holds.`
+      : undefined;
   // A deleted dataset's revisions stay, so Export still saves the one the page shows.
   const exporter = useExport({ id: dataset.id, revision: dataset.revision, name }, undefined);
   // ⌘K's Export <dataset>… opens the page to export it.
@@ -744,6 +767,7 @@ function Shown({
       name={name}
       deleted={deleted}
       blocker={gone}
+      addBlocker={gone ?? full}
       exporter={exporter}
       landed={landsOn !== undefined && !naming}
       naming={
@@ -767,7 +791,7 @@ function Shown({
             type="button"
             className="btn btn-sm"
             ref={renameButton}
-            {...besideProps(exporter.working)}
+            {...besideProps(exporter)}
             onClick={() => {
               setTyped(name);
               setRenaming({ base: dataset });
@@ -785,7 +809,7 @@ function Shown({
               className="btn"
               working={againWrite.working}
               words="Saving…"
-              {...besideProps(exporter.working)}
+              {...besideProps(exporter)}
               onClick={() => void saveAgain()}
             >
               Save as a new dataset
@@ -803,7 +827,7 @@ function Shown({
               className="btn"
               working={duplicateWrite.working}
               words="Duplicating…"
-              {...besideProps(exporter.working)}
+              {...besideProps(exporter)}
               onClick={() => void duplicate()}
             >
               Duplicate
@@ -946,7 +970,7 @@ function Shown({
                 type="button"
                 className="btn btn-sm dd-vchange"
                 ref={changeButton}
-                {...besideProps(exporter.working)}
+                {...besideProps(exporter)}
                 onClick={startChange}
               >
                 Change validation points
@@ -1004,14 +1028,12 @@ function Shown({
         />
       )}
       <DatasetRuns id={dataset.id} name={name} />
-      <ChangeSection
+      <DeleteSection
         id={dataset.id}
         name={name}
         platform={platform.name}
-        protocols={content.protocols.length}
         configs={configs?.map((x) => x.name)}
-        blocked={gone}
-        landing={landsOn === "new-protocol" && !naming}
+        deleted={deleted}
         onPending={setDeleting}
         onLeave={guard.pass}
       />
@@ -1055,7 +1077,7 @@ function Legend({
           <circle cx="7" cy="7" r="5.5" className="ring-glyph" />
           <circle cx="7" cy="7" r="2.2" className="dot-glyph" />
         </svg>
-        the point read out under its chart · hover a point to switch
+        the point read out under its chart · hover a point or a sweep to switch
       </span>
       {validation ? (
         <span className="key">
@@ -1079,7 +1101,7 @@ interface ProtocolActions {
   blocked?: string;
   /** It's the dataset's only protocol, so Remove… says why it can't. */
   only: boolean;
-  /** Remove… asks now, across the protocol's top. */
+  /** Remove… asks now, in its buttons' row. */
   asking: boolean;
   write: DatasetWrite;
   onAsk: () => void;
@@ -1114,7 +1136,7 @@ function ProtocolSection({
   // The point drawn dark, read out under its chart (DS06).
   const measured = p.points.filter((q) => !q.interpolated);
   const read = measured[Math.min(hi, measured.length - 1)] as Point | undefined;
-  const readout = read === undefined ? undefined : readoutWords(p, template, read, words);
+  const readout = read === undefined ? undefined : readoutWords(p, read, words);
   const edit = useBlocker(a.blocked);
   const remove = useBlocker(a.blocked);
   const removeButton = useRef<HTMLButtonElement>(null);
@@ -1132,50 +1154,8 @@ function ProtocolSection({
     <section
       id={id}
       aria-label={`${p.name}, ${shape}`}
-      className={`dd-protocol${a.asking ? " asking" : ""}`}
+      className="dd-protocol"
     >
-      {a.asking && (
-        <div
-          className="dd-ask dd-remove"
-          role="alertdialog"
-          aria-labelledby={`${id}-rm-t`}
-          aria-describedby={`${id}-rm-b`}
-        >
-          <div className="dd-ask-text">
-            <span id={`${id}-rm-t`} className="dd-ask-title" tabIndex={-1} ref={askTitle}>
-              Remove {p.name} from {a.dataset}?
-            </span>
-            <span id={`${id}-rm-b`}>
-              This saves {a.dataset} without {p.name}, as a new revision. New protocol… can add{" "}
-              {p.name} again from its workbook.
-            </span>
-            {a.write.message !== undefined && (
-              <span className="dd-ask-message" role="alert">
-                {a.write.message}
-              </span>
-            )}
-          </div>
-          <div className="dd-ask-actions">
-            <BesideButton
-              type="button"
-              className="btn btn-sm"
-              working={a.write.working}
-              onClick={a.onKeep}
-            >
-              Keep it
-            </BesideButton>
-            <WorkingButton
-              type="button"
-              className="btn btn-sm btn-danger"
-              working={a.write.working}
-              words="Removing…"
-              onClick={a.onRemove}
-            >
-              Remove {p.name}
-            </WorkingButton>
-          </div>
-        </div>
-      )}
       <div className="dd-proto-facts">
         <div className="dd-proto-head">
           <h2
@@ -1188,60 +1168,113 @@ function ProtocolSection({
         </div>
         <div className="dd-proto-body">
           <div className="dd-proto-shape">{shape}</div>
-          <div className="dd-proto-acts">
-            <Link
-              to="/datasets/$id/protocols/$protocol"
-              params={{ id: a.datasetId, protocol: p.name }}
-              className="btn btn-sm"
-              {...edit.props}
+          {a.asking ? (
+            // Remove… asks in its buttons' row, where the press was, and the row keeps its
+            // height (#720). The red button and the heading carry the name, so the words fit
+            // the 280 px column at 1200; what removing does is the description.
+            <div
+              className="dd-proto-acts dd-rm-row"
+              role="alertdialog"
+              aria-label={`Remove ${p.name}?`}
+              aria-describedby={`${id}-rm-b`}
             >
-              Edit protocol…
-            </Link>
-            {edit.bubble}
-            {a.only && a.blocked === undefined ? (
-              <button
+              <span className="dd-rm-q" tabIndex={-1} ref={askTitle}>
+                Remove?
+              </span>
+              <span id={`${id}-rm-b`} className="sr-only">
+                This saves {a.dataset} without {p.name}, as a new revision. New protocol… can add{" "}
+                {p.name} again from its workbook.
+              </span>
+              <BesideButton
                 type="button"
                 className="btn btn-sm"
-                aria-disabled="true"
-                aria-describedby={`${id}-only`}
+                working={a.write.working}
+                onClick={a.onKeep}
               >
-                Remove…
-              </button>
-            ) : (
-              <button
+                Keep it
+              </BesideButton>
+              <WorkingButton
                 type="button"
-                className="btn btn-sm"
-                ref={removeButton}
-                {...remove.props}
+                className="btn btn-sm btn-danger"
+                working={a.write.working}
+                words="Removing…"
+                // It opens over where Remove… was: a double click's second press isn't an
+                // answer. A key press has no click count.
                 onClick={(e) => {
-                  remove.props.onClick(e);
-                  if (a.blocked === undefined) a.onAsk();
+                  if (e.detail <= 1) a.onRemove();
                 }}
               >
-                Remove…
-              </button>
-            )}
-            {remove.bubble}
-          </div>
+                Remove {p.name}
+              </WorkingButton>
+            </div>
+          ) : (
+            <div className="dd-proto-acts">
+              <Link
+                to="/datasets/$id/protocols/$protocol"
+                params={{ id: a.datasetId, protocol: p.name }}
+                className="btn btn-sm"
+                {...edit.props}
+              >
+                Edit protocol…
+              </Link>
+              {edit.bubble}
+              {a.only && a.blocked === undefined ? (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-disabled="true"
+                  aria-describedby={`${id}-only`}
+                >
+                  Remove…
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  ref={removeButton}
+                  {...remove.props}
+                  onClick={(e) => {
+                    remove.props.onClick(e);
+                    if (a.blocked === undefined) a.onAsk();
+                  }}
+                >
+                  Remove…
+                </button>
+              )}
+              {remove.bubble}
+            </div>
+          )}
           {a.only && a.blocked === undefined && (
             <p id={`${id}-only`} className="hint dd-proto-why">
               {onlyWhy}
             </p>
           )}
-          <dl className="dd-meta">
-            {facts.map((f) => (
-              <div key={f.k} className="dd-meta-row">
-                <dt>{f.k}</dt>
-                <dd className={f.wraps ? "wraps" : undefined}>
-                  {f.k === "Source" && p.source !== null ? <SourceWords source={p.source} /> : f.v}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {measure?.kind === "decay_time" && (
-            <p className="dd-proto-note">
-              {windowWords(percent(measure.from), percent(measure.to))}
+          {a.asking && a.write.message !== undefined ? (
+            <p className="dd-rm-fail" role="alert">
+              {a.write.message}
             </p>
+          ) : (
+            <>
+              <dl className="dd-meta">
+                {facts.map((f) => (
+                  <div key={f.k} className="dd-meta-row">
+                    <dt>{f.k}</dt>
+                    <dd className={f.wraps ? "wraps" : undefined}>
+                      {f.k === "Source" && p.source !== null ? (
+                        <SourceWords source={p.source} />
+                      ) : (
+                        f.v
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {measure?.kind === "decay_time" && (
+                <p className="dd-proto-note">
+                  {windowWords(percent(measure.from), percent(measure.to))}
+                </p>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -1263,18 +1296,27 @@ function ProtocolSection({
             }
             onSwitch={onSwitch}
             words={words}
-            pickName={(q) => sweepWords(p, template, q.x)}
+            pickName={(q) => sweepWords(p, q.x)}
+            xTitle={axes.x}
           />
+          {/* What's picked, alone on one line that never wraps (#733). */}
           <div className="fig-foot">
-            <span className="grow rdo" aria-live="polite" aria-atomic="true">
+            <span className="rdo" aria-live="polite" aria-atomic="true">
               {readout !== undefined && (
                 <>
-                  <span className="mono ink">{readout.values}</span>
+                  <span className="mono ink">{readout.sweep}</span>
+                  <span className="sep"> · </span>
+                  <span className="mono ink">{readout.value}</span>
+                  {readout.sd !== null && (
+                    <>
+                      <span className="sep"> ± </span>
+                      <span className="mono ink">{readout.sd}</span>
+                    </>
+                  )}
                   {readout.marks}
                 </>
               )}
             </span>
-            <span>{axes.x}</span>
           </div>
         </div>
       </figure>
@@ -1288,20 +1330,20 @@ function ProtocolSection({
             protocol={p}
             sweeps={sweeps}
             hi={hi}
+            onPick={setHi}
             label={`${p.name} voltage protocol, ${count(sweeps.length, "sweep")}`}
           />
           <div className="fig-foot">
-            <span className="grow">
+            <span>
               <span className="mono">{sweeps.length}</span>{" "}
               {sweeps.length === 1 ? "sweep" : "sweeps"}
               {dark !== undefined && (
                 <>
                   {" "}
-                  · <span className="ink">{sweepWords(p, template, dark)}</span> drawn dark
+                  · <span className="ink">{sweepWords(p, dark)}</span> drawn dark
                 </>
               )}
             </span>
-            <span>Time (ms)</span>
           </div>
         </div>
       </figure>

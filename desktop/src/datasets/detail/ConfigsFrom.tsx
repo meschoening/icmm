@@ -51,12 +51,15 @@ export interface Source {
 
 export function ConfigsFrom({
   name,
+  named = true,
   configs,
   copyOf,
   savedFrom,
   gone = false,
 }: {
   name: string;
+  /** Whether `name` is the dataset's own name, which the heading sets as data, or words for it. */
+  named?: boolean;
   configs: ConfigSummary[];
   /** A copy just duplicated: the dataset it copied, whose configs stay with it. */
   copyOf?: Source;
@@ -69,7 +72,7 @@ export function ConfigsFrom({
   return (
     <section aria-labelledby={CONFIGS_HEADING_ID} className="ds-runs-list">
       <h2 id={CONFIGS_HEADING_ID} className="label" tabIndex={-1}>
-        Configs from {name}
+        Configs from {named ? <span className="mono">{name}</span> : name}
       </h2>
       {configs.length === 0 ? (
         <p className="ds-none">

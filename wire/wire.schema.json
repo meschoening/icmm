@@ -2247,7 +2247,11 @@
       "enum": [
         "zip",
         "json",
-        "csv"
+        "csv",
+        "cellml",
+        "m",
+        "hpp",
+        "py"
       ],
       "title": "ExportFormat",
       "type": "string"
@@ -2669,6 +2673,30 @@
         "guarded"
       ],
       "title": "GuardQuitParams",
+      "type": "object"
+    },
+    "HeldPoint": {
+      "additionalProperties": false,
+      "description": "An interpolated point the spline put past its measure's range, held in range (ADR-0011).",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "spline": {
+          "description": "What the spline gives at `x`.",
+          "type": "number"
+        },
+        "value": {
+          "description": "The value it's held at. A peak or a time to peak is held at the range's edge, and a decay\ntime one time resolution inside 0 and the duration.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "spline",
+        "value"
+      ],
+      "title": "HeldPoint",
       "type": "object"
     },
     "HelloParams": {
@@ -4538,6 +4566,17 @@
             "$ref": "#/$defs/DriftDismissal"
           },
           "type": "array"
+        },
+        "search_shortcut": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SearchShortcut"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The keys that open Search or jump to… from any page (#687), set in Settings' General:\n`null` when the shortcut is off. ⌘K (Ctrl K on Windows and Linux) at first."
         }
       },
       "required": [
@@ -4545,7 +4584,8 @@
         "notifications",
         "mark_still_improving",
         "leaderboard",
-        "drift_dismissed"
+        "drift_dismissed",
+        "search_shortcut"
       ],
       "title": "Preferences",
       "type": "object"
@@ -5505,6 +5545,31 @@
         "after"
       ],
       "title": "RegenerateDatasetParams",
+      "type": "object"
+    },
+    "RegeneratedDataset": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "$ref": "#/$defs/DatasetContent",
+          "description": "`after`, with each changed protocol's points made afresh."
+        },
+        "held": {
+          "description": "Each protocol's interpolated points that this made and held in range, in `content`'s\norder and each in x order; none for a protocol kept as it was. Never stored: a saved revision\nhas no record of them.",
+          "items": {
+            "items": {
+              "$ref": "#/$defs/HeldPoint"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "content",
+        "held"
+      ],
+      "title": "RegeneratedDataset",
       "type": "object"
     },
     "RejectedData": {
@@ -7781,6 +7846,25 @@
         "sobol_start_points"
       ],
       "title": "SearchSettings",
+      "type": "object"
+    },
+    "SearchShortcut": {
+      "additionalProperties": false,
+      "description": "A Search shortcut, the same on any OS: the main modifier (⌘ on macOS, Ctrl on Windows and\nLinux), with ⇧ or not, and one key.",
+      "properties": {
+        "shift": {
+          "type": "boolean"
+        },
+        "key": {
+          "description": "The key as its cap is labeled: `K`, `7`, `/`, `F5`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "shift",
+        "key"
+      ],
+      "title": "SearchShortcut",
       "type": "object"
     },
     "Severity": {
@@ -11406,6 +11490,45 @@
         "fit"
       ],
       "title": "WriteFitParams",
+      "type": "object"
+    },
+    "WriteModelParams": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Where to write the **Fitted model**, as `choose_export_file` answered. Its name's ending\nis its format: `.cellml`, `.m` (MATLAB), `.hpp` (C++) or `.py`. A leading `~/` is the home\nfolder.",
+          "type": "string"
+        },
+        "dataset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DatasetContent"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run's revision, as `read_dataset_revision` read it, for whether its data set how\nlarge the open probability is; `null` where this ICMM can't read it."
+        },
+        "fit": {
+          "$ref": "#/$defs/StartFit",
+          "description": "As `read_start_fit` read it."
+        },
+        "start": {
+          "$ref": "#/$defs/ExportedStart"
+        },
+        "run": {
+          "$ref": "#/$defs/ExportedRun"
+        }
+      },
+      "required": [
+        "path",
+        "dataset",
+        "fit",
+        "start",
+        "run"
+      ],
+      "title": "WriteModelParams",
       "type": "object"
     },
     "WriteParametersParams": {

@@ -1,30 +1,31 @@
 /*
- * Design tokens, from the canvas's LaptopStyles board (light) and its dark
- * Run detail board (dark). Everything is built on these so dark mode
- * follows; the boards' hard-coded hexes map onto the derived tokens below.
- * `data-theme` on <html> is set by `src/theme.ts`.
+ * Design tokens, from the canvas's LaptopStyles board: its Color section
+ * holds both themes' values (#685's set A), and its Contrast section the
+ * floor each pair holds, which `tokens.test.ts` checks here. Everything is
+ * built on these so dark mode follows; the boards' hard-coded hexes map onto
+ * the derived tokens below. `data-theme` on <html> is set by `src/theme.ts`.
  */
 :root {
   color-scheme: light;
   --bg: #fdfdfc;
-  --ground: #f4f4f2;
+  --ground: #f0f0ed;
   --ink: #111214;
-  --ink-2: #44464c;
-  --ink-3: #6a6c72;
-  --line: #ebebe8;
-  --line-2: #d6d6d2;
-  --control: #8e9095;
-  --track: #e7e7e3;
+  --ink-2: #3d3f45;
+  --ink-3: #56585e;
+  --line: #cfcfcb;
+  --line-2: #b2b2ae;
+  --control: #7e8085;
+  --track: #dcdcd8;
   --cobalt: #2448d8;
   --cobalt-2: #1b37a8;
-  --cobalt-mid: #93a6ee;
-  --cobalt-soft: #eef1fd;
+  --cobalt-mid: #768de5;
+  --cobalt-soft: #e6ebfd;
   --red: #b8321f;
-  --red-soft: #fbefec;
+  --red-soft: #fae5e0;
 
   /* Derived: the boards hard-code these. */
   --surface: #fff; /* a control's or card's fill */
-  --ink-4: #a4a6aa; /* text of a control that can't be used */
+  --ink-4: #85878c; /* the words of a control that can't be used */
   --shadow: rgba(17, 18, 20, 0.28);
   --scrim: rgba(17, 18, 20, 0.32); /* behind a modal dialog */
   --brand: #2448d8; /* the logo's dot, the same in both themes */
@@ -39,24 +40,24 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0e0f11;
-  --ground: #17181b;
-  --ink: #ecedef;
-  --ink-2: #b3b5bb;
-  --ink-3: #8b8e95;
-  --line: #2c2e34;
-  --line-2: #464952;
-  --control: #6e7178;
-  --track: #26272c;
-  --cobalt: #7f9bff;
-  --cobalt-2: #a9bbff;
-  --cobalt-mid: #5068c8;
-  --cobalt-soft: #161c33;
-  --red: #f07a68;
-  --red-soft: #2a1714;
+  --bg: #101113;
+  --ground: #1b1c20;
+  --ink: #eeeff1;
+  --ink-2: #bdbfc5;
+  --ink-3: #9c9fa6;
+  --line: #3a3c43;
+  --line-2: #5a5d66;
+  --control: #7f8289;
+  --track: #33353b;
+  --cobalt: #86a0ff;
+  --cobalt-2: #b0c0ff;
+  --cobalt-mid: #5871d2;
+  --cobalt-soft: #1a2344;
+  --red: #f28371;
+  --red-soft: #351b17;
 
   --surface: var(--bg);
-  --ink-4: #5c5f66;
+  --ink-4: #6f7279;
   --shadow: rgba(0, 0, 0, 0.6);
   --scrim: rgba(0, 0, 0, 0.55);
   --scrim-soft: rgba(0, 0, 0, 0.4);

@@ -18,22 +18,16 @@ import { whole } from "./words";
 const SHOWN = 5;
 
 export function ConfigRuns({ id, name }: { id: string; name: string }) {
-  const { runs: found, done } = useRunsUpTo(SHOWN, null, id);
+  // A filtered page can be short. Look for a sixth match before offering more.
+  const { runs: found, done, list } = useRunsUpTo(SHOWN + 1, null, id);
   const now = useMinute();
   const runs = found.slice(0, SHOWN);
   const etas = useEtas(runs, now);
   return (
     <section aria-labelledby="cfg-runs" className="cf-section">
-      <div className="cf-runs-head">
-        <h3 id="cfg-runs" className="label">
-          Runs from this config
-        </h3>
-        {runs.length > 0 && (
-          <Link to="/runs" search={{ filter: name }} className="link cf-runs-all">
-            All runs
-          </Link>
-        )}
-      </div>
+      <h3 id="cfg-runs" className="label">
+        Runs from this config
+      </h3>
       {runs.length === 0 ? (
         done && <p className="ds-none">No runs have used this config yet.</p>
       ) : (
@@ -42,6 +36,9 @@ export function ConfigRuns({ id, name }: { id: string; name: string }) {
             <span role="columnheader" className="th">
               Run
             </span>
+            <span role="columnheader" className="th">
+              Status
+            </span>
             <span role="columnheader" className="th cf-run-num">
               Best RMSE
             </span>
@@ -49,6 +46,17 @@ export function ConfigRuns({ id, name }: { id: string; name: string }) {
           {runs.map((r) => (
             <Row key={r.id} run={r} eta={etas.get(r.id)} now={now} />
           ))}
+        </div>
+      )}
+      {found.length > SHOWN && (
+        <div className="cf-runs-footer">
+          <span>
+            Latest {SHOWN}
+            {!list.hasNextPage && ` of ${whole(found.length)}`}
+          </span>
+          <Link to="/runs" search={{ filter: name }} className="link">
+            View all runs <span aria-hidden="true">→</span>
+          </Link>
         </div>
       )}
     </section>
@@ -72,30 +80,29 @@ function Row({ run: r, eta, now }: { run: RunSummary; eta: number | undefined; n
       className="cf-run row-link"
       aria-describedby={live ? tip.id : undefined}
     >
+      <span role="cell" className="mono">
+        #{r.id}
+      </span>
       <span role="cell" className="cf-run-what">
-        {/* Its state on the number's line, so "completed" never meets "#1" (#572 S1). */}
-        <span className="cf-run-id">
-          <span className="mono">#{r.id}</span>
-          <span className={r.state === "failed" ? "st st-failed" : "st"}>
-            <span className={runGlyph(r.state)} aria-hidden="true" />
-            {r.state}
-          </span>
+        <span className={r.state === "failed" ? "st st-failed" : "st"}>
+          <span className={runGlyph(r.state)} aria-hidden="true" />
+          {r.state}
         </span>
-        <span className="cf-run-lines">
-          <span>
-            {whole(p.topologies_complete)} / {whole(p.topologies)} topologies
+        {r.state !== "completed" && (
+          <span className="cf-run-lines">
+            <span>
+              {whole(p.topologies_complete)} / {whole(p.topologies)} topologies
+            </span>
+            {r.ended_at === null && (
+              <span>
+                {whole(p.starts_finished)} / {whole(p.starts)} starts
+              </span>
+            )}
+            {e !== undefined && (
+              <span>ETA {e.day === "Today" ? e.time : `${e.day}, ${e.time}`}</span>
+            )}
           </span>
-          {r.ended_at === null && (
-            <span>
-              {whole(p.starts_finished)} / {whole(p.starts)} starts
-            </span>
-          )}
-          {e !== undefined && (
-            <span>
-              ETA {e.day === "Today" ? e.time : `${e.day}, ${e.time}`}
-            </span>
-          )}
-        </span>
+        )}
       </span>
       <span role="cell" className="cf-run-best">
         <span className="cf-run-by">

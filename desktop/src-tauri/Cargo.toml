@@ -1,6 +1,6 @@
 [package]
 name = "icmm-desktop"
-version = "1.0.0"
+version = "1.0.1"
 description = "ICMM desktop app"
 authors = ["Max Schoening <meschoening@wustl.edu>"]
 license = "BSD-3-Clause"

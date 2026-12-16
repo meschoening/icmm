@@ -153,7 +153,9 @@
   stroke-linecap: round;
 }
 
-/* The stages */
+/* The stages (#658): more than three span the width in half-gap columns, each
+   stage two of them and the last two stages one each, so the dots sit evenly
+   from edge to edge and the last gap is halved between the last two texts. */
 .rd-stages {
   list-style: none;
   margin: 0;
@@ -165,11 +167,68 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  grid-column: span 2;
+}
+.rd-stage:nth-last-child(-n + 2) {
+  grid-column: span 1;
 }
 .rd-rail {
   display: flex;
   align-items: center;
   height: 9px;
+}
+/* The stage before last draws its line to the last dot, across both halves. */
+.rd-stage:nth-last-child(2) .rd-rail {
+  width: calc(200% - 9px);
+}
+.rd-stage:last-child .rd-rail {
+  justify-content: flex-end;
+}
+.rd-stage:last-child .rd-stage-text {
+  text-align: right;
+  padding-right: 0;
+}
+.rd-dot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 9px;
+  height: 9px;
+}
+/* Three stages read as a line of names: time and name on the rail after each
+   dot, the last mirrored at the right edge, each stage's words under its name. */
+.rd-stages-names {
+  display: flex;
+  align-items: flex-start;
+}
+.rd-stages-names .rd-stage {
+  flex: 1 1 0;
+  gap: 1px;
+}
+.rd-stages-names .rd-stage:last-child {
+  flex: 0 1 auto;
+  max-width: 33%;
+  text-align: right;
+}
+.rd-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rd-stage-head .rd-stage-name {
+  white-space: nowrap;
+}
+.rd-stage-head .rd-line {
+  flex: 1 1 0;
+  min-width: 24px;
+  margin: 0 10px 0 0;
+}
+.rd-stages-names .rd-stage-what {
+  padding: 0 24px 0 19px;
+}
+.rd-stages-names .rd-stage:last-child .rd-stage-what {
+  padding: 0 19px 0 0;
 }
 .rd-node {
   flex-shrink: 0;
@@ -286,6 +345,7 @@
   color: var(--red);
 }
 .rd-stage-time {
+  margin-right: 5px;
   font-size: 13px;
   font-weight: 400;
   color: var(--ink-3);
@@ -990,7 +1050,7 @@ a.rd-row.trow:focus-visible {
   height: auto;
   border-radius: 0;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
@@ -1002,7 +1062,7 @@ a.rd-row.trow:focus-visible {
   font-size: 14px;
 }
 .rd-tid {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1023,7 +1083,7 @@ a.rd-row.trow:focus-visible {
   flex-shrink: 0;
 }
 .rd-median {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
 }
@@ -1076,7 +1136,7 @@ a.rd-row.trow:focus-visible {
 }
 .rd-fwhy {
   padding-left: 12px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--ink-2);
   white-space: nowrap;
   overflow: hidden;

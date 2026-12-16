@@ -15,8 +15,10 @@ body {
   color: var(--ink);
   font-size: 14px;
   line-height: 1.5;
-  /* Also grayscale-antialiases on WebKitGTK; no effect on WebView2. */
-  -webkit-font-smoothing: antialiased;
+  /*
+   * No -webkit-font-smoothing: text draws at macOS's standard weight, which
+   * antialiased thinned (#685). Windows' WebView2 never read it.
+   */
   background: var(--bg);
 }
 a {
@@ -152,17 +154,28 @@ summary::-webkit-details-marker {
   color: var(--ink-2);
   text-wrap: pretty;
 }
+/*
+ * Section heads and stat labels, then column heads and a fact strip's labels (#723): both in
+ * the UI face, a section head heavier and a step darker. A name, number or expression in
+ * either keeps the data face at its own weight, and takes no line of its own: a second face on
+ * the line would grow its box by a pixel.
+ */
 .label {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 14px;
-  color: var(--ink-3);
-  font-weight: 400;
+  color: var(--ink-2);
+  font-weight: 600;
 }
 .th {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: 13px;
   color: var(--ink-3);
+  font-weight: 500;
+}
+.label .mono,
+.th .mono {
   font-weight: 400;
+  line-height: 0;
 }
 .hint {
   font-size: 13px;
@@ -213,6 +226,8 @@ summary::-webkit-details-marker {
   padding: 0 5px;
   color: var(--ink-3);
   line-height: 18px;
+  /* One line, whatever its slot: Ctrl , breaks at its space (#684). */
+  white-space: nowrap;
 }
 .tok {
   font-family: var(--font-mono);
@@ -237,7 +252,7 @@ summary::-webkit-details-marker {
   text-decoration-color: var(--ink);
 }
 .link[aria-disabled="true"] {
-  color: var(--control);
+  color: var(--ink-4);
   text-decoration: none;
   cursor: not-allowed;
 }
@@ -249,7 +264,7 @@ summary::-webkit-details-marker {
 }
 /* Inert as `.link` is; after the hover rule (same specificity), so hovering it stays gray. */
 .row-link[aria-disabled="true"] {
-  color: var(--control);
+  color: var(--ink-4);
   cursor: not-allowed;
 }
 

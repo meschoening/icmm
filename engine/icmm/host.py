@@ -42,7 +42,17 @@ from icmm.dataset import (
 )
 from icmm.dataset.checks import VALIDATION_SHARE
 from icmm.dataset.checks import Issue as DatasetIssue
-from icmm.dataset.model import FORMAT, MAX_SHARE, MIN_SHARE, Dataset, Interpolation
+from icmm.dataset.model import (
+    FORMAT,
+    MAX_SHARE,
+    MIN_SHARE,
+    Dataset,
+    DecayTime,
+    Interpolation,
+    Peak,
+    Step,
+    TimeToPeak,
+)
 from icmm.dataset.model import Point as EnginePoint
 from icmm.dataset.templates import template_of
 from icmm.durable import write_whole
@@ -57,6 +67,7 @@ from icmm.export import (
     write_text,
     write_traces,
 )
+from icmm.model_file import fitted_model, identifier, model_text, provenance, writer_of
 from icmm.parameters import MAX_RATE_BOUND, ParameterBounds, canonical, parameter_count, rates
 from icmm.simulation import drifted, simulate
 from icmm.topology import NUM_STATES, Lists, TopologyId
@@ -67,19 +78,30 @@ from icmm.wire.dataset import (
     DatasetContent,
     DatasetFile,
     DatasetFileProblem,
+    HeldPoint,
     Point,
     ProposeSplitParams,
     ReadDatasetFileParams,
     RegenerateDatasetParams,
+    RegeneratedDataset,
     Template,
     WriteDatasetFileParams,
     WriteProblem,
     WrittenFile,
 )
+from icmm.wire.dataset import DecayTime as WireDecayTime
+from icmm.wire.dataset import Peak as WirePeak
 from icmm.wire.dataset import Protocol as WireProtocol
+from icmm.wire.dataset import Step as WireStep
+from icmm.wire.dataset import TimeToPeak as WireTimeToPeak
 from icmm.wire.desktop import WriteExportFileParams, WriteFiguresParams
 from icmm.wire.errors import InvalidData, InvalidError, Issue, Severity
-from icmm.wire.export import WriteFitParams, WriteParametersParams, WrittenFit
+from icmm.wire.export import (
+    WriteFitParams,
+    WriteModelParams,
+    WriteParametersParams,
+    WrittenFit,
+)
 from icmm.wire.parameters import (
     CanonicalParameters,
     CanonicalParametersParams,
@@ -135,6 +157,7 @@ def run(idle_timeout_s: float | None = None) -> NoReturn:
         "write_figures": write_figures,
         "write_parameters": partial(write_parameters, lists=Lists()),
         "write_fit": partial(write_fit, lists=Lists(), core=_packaged_core),
+        "write_model": partial(write_model, lists=Lists()),
         "write_export_file": write_export_file,
         "match_topology": partial(match_topology, lists=Lists()),
         "time_evaluations": partial(time_evaluations, lists=Lists(), core=_packaged_core),
@@ -381,6 +404,47 @@ def write_fit(params: WriteFitParams, *, lists: Lists, core: Callable[[], Core])
     return WrittenFit(problem=None, detail=None, traces=traces)
 
 
+def write_model(params: WriteModelParams, *, lists: Lists) -> WrittenFile:
+    """Export model's write (#666, ADR-0024): a start's **Fitted model** in the format its
+    file's name ends with, every rate written out, with where it came from in its header. A
+    revision this ICMM can't read still exports it; its header then can't say whether the data
+    set how large the open probability is, and says what follows if they didn't."""
+    fit = params.fit
+    path = Path(params.path).expanduser()
+    if writer_of(path) is None:
+        said = "A model file’s name ends in .cellml, .m, .hpp or .py."
+        issue = DatasetIssue(path=("path",), message=said)
+        raise AgentError(_invalid("This model can’t be exported under that name.", [issue]))
+    if path.suffix.lower() in (".m", ".py") and identifier(path.stem) != path.stem:
+        # MATLAB and Python call the model by its file's name, so the file must have the name
+        # the model is written under.
+        said = (
+            "This model can’t be exported under that name: MATLAB and Python call it by its "
+            "file’s name, which takes letters, digits and _ and starts with a letter."
+        )
+        raise AgentError(_invalid(said, [DatasetIssue(path=("path",), message=said)]))
+    if params.dataset is None:
+        issues = _start_issues(fit, lists)
+        if issues:
+            raise AgentError(_invalid("This model can’t be exported by this engine.", issues))
+        dataset = None
+        topology = lists.topology(fit.num_states, TopologyId(fit.graph, fit.open_state))
+    else:
+        dataset, topology = _exported(params.dataset, fit, lists, "This model")
+    try:
+        model = fitted_model(topology, fit.parameters)
+    except ValueError:
+        said = "This model can’t be exported: its b is 0, a step in voltage no file can write."
+        issue = DatasetIssue(path=("fit", "parameters"), message=said)
+        raise AgentError(_invalid(said, [issue])) from None
+    text = model_text(model, provenance(dataset, fit, params.start, params.run), path)
+    try:
+        write_text(path, text)
+    except OSError as e:
+        return WrittenFile(problem=_problem(e), detail=_os_words(e))
+    return WrittenFile(problem=None, detail=None)
+
+
 def write_export_file(params: WriteExportFileParams) -> WrittenFile:
     """The leaderboard's CSV or a run's config (#344), as the desktop wrote it."""
     try:
@@ -552,11 +616,11 @@ def redraw(params: ProposeSplitParams) -> WireProtocol:
     return _with_points(params.protocol, proposed)
 
 
-def regenerate_dataset(params: RegenerateDatasetParams) -> DatasetContent:
+def regenerate_dataset(params: RegenerateDatasetParams) -> RegeneratedDataset:
     _check_shares([(("protocols", i), p) for i, p in enumerate(params.after.protocols)])
     before = _dataset(params.before) if params.before is not None else None
     try:
-        made = regenerate(before, _dataset(params.after))
+        made, held = regenerate(before, _dataset(params.after))
     except DatasetError as error:
         raise AgentError(
             _invalid("These points can’t be interpolated yet.", error.issues)
@@ -565,7 +629,10 @@ def regenerate_dataset(params: RegenerateDatasetParams) -> DatasetContent:
         _with_points(sent, protocol)
         for sent, protocol in zip(params.after.protocols, made.protocols, strict=True)
     ]
-    return params.after.model_copy(update={"protocols": protocols})
+    return RegeneratedDataset(
+        content=params.after.model_copy(update={"protocols": protocols}),
+        held=[[HeldPoint(x=h.x, spline=h.spline, value=h.value) for h in hs] for hs in held],
+    )
 
 
 def read_dataset_file(params: ReadDatasetFileParams) -> DatasetFile:
@@ -702,13 +769,33 @@ def _wire_issues(issues: list[DatasetIssue]) -> list[Issue]:
 
 def _protocol(sent: WireProtocol) -> Protocol:
     """What the dataset functions read of a draft: its points, its interpolation settings, its
-    validation share and whether it's normalized. Its other fields may break their limits while
-    the user edits, so they aren't read here; `validate_dataset` says where."""
+    validation share, whether it's normalized, and its steps and time resolution, which set the
+    range its interpolated points are held to. Its fields may break their limits while the user
+    edits, so `value_range` checks the fields its measure needs before it reads them.
+    `validate_dataset` says where."""
     return Protocol.model_construct(
         normalized=sent.normalized,
         validation_share=sent.validation_share,
+        steps=[_step(s) for s in sent.steps],
+        time_resolution_ms=sent.time_resolution_ms,
         interpolation=Interpolation.model_construct(**sent.interpolation.model_dump()),
         points=[EnginePoint.model_construct(**p.model_dump()) for p in sent.points],
+    )
+
+
+def _step(sent: WireStep) -> Step:
+    measure: Peak | TimeToPeak | DecayTime | None = None
+    match sent.measure:
+        case WirePeak():
+            measure = Peak.model_construct(kind="peak")
+        case WireTimeToPeak():
+            measure = TimeToPeak.model_construct(kind="time_to_peak")
+        case WireDecayTime(from_=start, to=end):
+            measure = DecayTime.model_construct(kind="decay_time", from_=start, to=end)
+        case None:
+            pass
+    return Step.model_construct(
+        voltage_mV=sent.voltage_mV, duration_ms=sent.duration_ms, measure=measure
     )
 
 

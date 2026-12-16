@@ -144,7 +144,7 @@ function Live({
     <div className="settings-title">
       <h4 id={headingId}>Platform settings</h4>
       <p className="hint">
-        {shared} Changes reach runs in flight too, and each run keeps its Output folder.
+        {shared} Changes reach ongoing runs too, and each run keeps its Output folder.
       </p>
     </div>
   );

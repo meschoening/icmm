@@ -60,7 +60,7 @@ export type EndReason = "budget" | "overflow" | "underflow" | "canceled" | "time
 /**
  * A kind of file Export saves, which the save dialog offers by its extension.
  */
-export type ExportFormat = "zip" | "json" | "csv";
+export type ExportFormat = "zip" | "json" | "csv" | "cellml" | "m" | "hpp" | "py";
 /**
  * Why a **Failed start** stopped short of its budget.
  */
@@ -1450,6 +1450,21 @@ export interface GuardQuitParams {
    */
   guarded: boolean;
 }
+/**
+ * An interpolated point the spline put past its measure's range, held in range (ADR-0011).
+ */
+export interface HeldPoint {
+  x: number;
+  /**
+   * What the spline gives at `x`.
+   */
+  spline: number;
+  /**
+   * The value it's held at. A peak or a time to peak is held at the range's edge, and a decay
+   * time one time resolution inside 0 and the duration.
+   */
+  value: number;
+}
 export interface HelloParams {
   /**
    * The desktop's protocol, `major.minor`.
@@ -2051,6 +2066,22 @@ export interface Preferences {
    * stays dismissed until a different engine draws it. None at first.
    */
   drift_dismissed: DriftDismissal[];
+  /**
+   * The keys that open Search or jump to… from any page (#687), set in Settings' General:
+   * `null` when the shortcut is off. ⌘K (Ctrl K on Windows and Linux) at first.
+   */
+  search_shortcut: SearchShortcut | null;
+}
+/**
+ * A Search shortcut, the same on any OS: the main modifier (⌘ on macOS, Ctrl on Windows and
+ * Linux), with ⇧ or not, and one key.
+ */
+export interface SearchShortcut {
+  shift: boolean;
+  /**
+   * The key as its cap is labeled: `K`, `7`, `/`, `F5`.
+   */
+  key: string;
 }
 export interface ProposeSplitParams {
   protocol: Protocol;
@@ -2286,6 +2317,15 @@ export interface RegenerateDatasetParams {
    */
   before: DatasetContent | null;
   after: DatasetContent;
+}
+export interface RegeneratedDataset {
+  content: DatasetContent;
+  /**
+   * Each protocol's interpolated points that this made and held in range, in `content`'s
+   * order and each in x order; none for a protocol kept as it was. Never stored: a saved revision
+   * has no record of them.
+   */
+  held: HeldPoint[][];
 }
 export interface RejectedData {
   stderr: string;
@@ -4146,6 +4186,22 @@ export interface WriteFitParams {
   path: string;
   dataset: DatasetContent;
   fit: StartFit;
+}
+export interface WriteModelParams {
+  /**
+   * Where to write the **Fitted model**, as `choose_export_file` answered. Its name's ending
+   * is its format: `.cellml`, `.m` (MATLAB), `.hpp` (C++) or `.py`. A leading `~/` is the home
+   * folder.
+   */
+  path: string;
+  /**
+   * The run's revision, as `read_dataset_revision` read it, for whether its data set how
+   * large the open probability is; `null` where this ICMM can't read it.
+   */
+  dataset: DatasetContent | null;
+  fit: StartFit;
+  start: ExportedStart;
+  run: ExportedRun;
 }
 export interface WriteParametersParams {
   /**

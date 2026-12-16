@@ -1,6 +1,7 @@
 //! `preferences.json` in the app's config folder: this computer's theme,
 //! notification and still-improving choices, how Results sorts its
-//! leaderboard, and the starts whose Drift notice is dismissed. A file that can't be read gives
+//! leaderboard, the starts whose Drift notice is dismissed, and the Search shortcut. A file that
+//! can't be read gives
 //! the defaults, and the next save replaces it; one saved before a preference
 //! existed keeps its other choices.
 
@@ -9,14 +10,15 @@ use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 use crate::wire::types::{
-    InternalData, LeaderboardOrder, LeaderboardSort, Preferences, Theme, WireError,
+    InternalData, LeaderboardOrder, LeaderboardSort, Preferences, SearchShortcut, Theme, WireError,
 };
 
 pub const FILE: &str = "preferences.json";
 
 /// What a new install starts with: the theme follows the system, runs that
 /// end show a notification, no start is marked still improving, Results
-/// sorts by the Val rank, and no Drift notice is dismissed.
+/// sorts by the Val rank, no Drift notice is dismissed, and ⌘K (Ctrl K on
+/// Windows and Linux) opens Search.
 pub fn defaults() -> Preferences {
     Preferences {
         theme: Theme::System,
@@ -27,6 +29,10 @@ pub fn defaults() -> Preferences {
             descending: false,
         },
         drift_dismissed: Vec::new(),
+        search_shortcut: Some(SearchShortcut {
+            shift: false,
+            key: "K".into(),
+        }),
     }
 }
 
@@ -177,6 +183,22 @@ mod tests {
         assert_eq!(preferences.leaderboard.order, LeaderboardOrder::Rank);
         assert!(!preferences.leaderboard.descending);
         assert!(preferences.drift_dismissed.is_empty());
+        let shortcut = preferences.search_shortcut.unwrap();
+        assert!(!shortcut.shift);
+        assert_eq!(shortcut.key, "K");
+    }
+
+    #[test]
+    fn a_shortcut_turned_off_stays_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path());
+        store
+            .save(&Preferences {
+                search_shortcut: None,
+                ..defaults()
+            })
+            .unwrap();
+        assert!(store.load().search_shortcut.is_none());
     }
 
     #[test]
@@ -199,6 +221,10 @@ mod tests {
                 start: 23,
                 engine: Some("1.3.0-macos-arm64-ba9876543210".into()),
             }],
+            search_shortcut: Some(SearchShortcut {
+                shift: true,
+                key: "P".into(),
+            }),
         };
         store.save(&chosen).unwrap();
         let loaded = Store::new(&dir.path().join("new folder")).load();
@@ -213,6 +239,9 @@ mod tests {
             loaded.drift_dismissed[0].engine.as_deref(),
             Some("1.3.0-macos-arm64-ba9876543210")
         );
+        let shortcut = loaded.search_shortcut.unwrap();
+        assert!(shortcut.shift);
+        assert_eq!(shortcut.key, "P");
     }
 
     #[test]
@@ -236,6 +265,7 @@ mod tests {
                     start: 4,
                     engine: None,
                 }],
+                search_shortcut: None,
             })
             .unwrap();
         store.forget().unwrap();
@@ -246,5 +276,6 @@ mod tests {
         assert!(!preferences.mark_still_improving);
         assert_eq!(preferences.leaderboard.order, LeaderboardOrder::Rank);
         assert!(preferences.drift_dismissed.is_empty());
+        assert_eq!(preferences.search_shortcut.unwrap().key, "K");
     }
 }

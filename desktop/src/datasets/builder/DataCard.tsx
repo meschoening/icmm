@@ -57,7 +57,6 @@ export function DataCard({
   mStep,
   template,
   ring,
-  outOfRange,
   onSwitch,
   words,
   change,
@@ -82,8 +81,6 @@ export function DataCard({
   mStep: BuilderStep | null;
   template: Template;
   ring: number | undefined;
-  /** The x of each interpolated point out of its measure's range. */
-  outOfRange: ReadonlySet<number>;
   /** Clicking a point switches it between train and validation. */
   onSwitch: (x: number) => void;
   words: PointWords;
@@ -256,9 +253,6 @@ export function DataCard({
                   </>
                 )}
                 {held > 0 && ` · ${held} validation, hollow`}
-                {outOfRange.size > 0 && (
-                  <span className="bad"> · {count(outOfRange.size, "point")} out of range</span>
-                )}
                 {ring !== undefined ? " · ring = highlighted sweep" : ""}
               </figcaption>
               {points.length > 0 ? (
@@ -266,7 +260,6 @@ export function DataCard({
                   points={points}
                   logx={false}
                   ring={ring}
-                  outOfRange={outOfRange}
                   onSwitch={onSwitch}
                   words={words}
                   label={`${read.name}: ${count(points.length, "point")}, ${

@@ -29,7 +29,6 @@ from icmm.wire.config import (
     ValidateConfigParams,
 )
 from icmm.wire.dataset import (
-    DatasetContent,
     DatasetFile,
     DatasetIssues,
     DatasetList,
@@ -46,6 +45,7 @@ from icmm.wire.dataset import (
     ReadDatasetFileParams,
     ReadDatasetParams,
     RegenerateDatasetParams,
+    RegeneratedDataset,
     RevisionFiles,
     RevisionFilesParams,
     SaveAsNewDatasetParams,
@@ -101,7 +101,12 @@ from icmm.wire.desktop import (
     WriteFiguresParams,
 )
 from icmm.wire.errors import ErrorCode
-from icmm.wire.export import WriteFitParams, WriteParametersParams, WrittenFit
+from icmm.wire.export import (
+    WriteFitParams,
+    WriteModelParams,
+    WriteParametersParams,
+    WrittenFit,
+)
 from icmm.wire.handshake import HelloParams, HelloResult
 from icmm.wire.parameters import (
     CanonicalParameters,
@@ -942,13 +947,15 @@ METHODS: tuple[Method, ...] = (
     desktop(
         "regenerate_dataset",
         RegenerateDatasetParams,
-        DatasetContent,
+        RegeneratedDataset,
         errors=("invalid", "internal"),
         is_async=True,
         doc="The Dataset wizard's edit, on this computer's engine whatever the Active platform "
         "(ADR-0013): `after`, with each protocol whose measured points or interpolation differ "
-        "from `before`'s interpolated afresh and its split proposed again (ADR-0011). A spline "
-        "that can't be drawn is `invalid`, each issue at its path under `after`.",
+        "from `before`'s interpolated afresh and its split proposed again (ADR-0011), and the "
+        "interpolated points it held in their measure's range. One whose held range alone moved "
+        "is interpolated again and keeps its marks. A spline that can't be drawn is `invalid`, "
+        "each issue at its path under `after`.",
     ),
     desktop(
         "propose_split",
@@ -1402,6 +1409,22 @@ METHODS: tuple[Method, ...] = (
         "as JSON or, for a name ending `.csv`, CSV; replaced only once it's written in full; or "
         "the OS's words for why it couldn't. A path `choose_export_file` didn't answer, or a "
         "start this engine can't read, is `invalid`.",
+    ),
+    desktop(
+        "write_model",
+        WriteModelParams,
+        WrittenFile,
+        errors=("invalid", "internal"),
+        is_async=True,
+        doc="Export model's write, on this computer's engine (#666, ADR-0024): a start's "
+        "**Fitted model** as a file a whole-cell model takes as a current's gating, in the "
+        "format its name ends with: CellML 1.0 (`.cellml`), a MATLAB function file (`.m`), a "
+        "C++ header (`.hpp`) or a Python module (`.py`). It states every rate as a function "
+        "of voltage in its own numbers, one equation a state and the open probability, with "
+        "where it came from in its header; the code files add the occupancies at rest and "
+        "one backward Euler step. Replaced only once it's written in full; or the OS's words "
+        "for why it couldn't. A path `choose_export_file` didn't answer, a name with another "
+        "ending, or a start this engine can't read, is `invalid`.",
     ),
     desktop(
         "write_fit",
